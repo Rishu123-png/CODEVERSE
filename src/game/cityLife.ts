@@ -602,6 +602,14 @@ export async function createCityLife(
     actors.some((a) => Math.hypot(a.walker.x - x, a.walker.z - z) < 0.52);
   let impactSpeed = 0;
   return {
+    characterSource(key: 'hero' | 'adult01' | 'adult04' | 'adult07') {
+      return {
+        hero,
+        adult01: casualResident,
+        adult04,
+        adult07: jacketResident,
+      }[key];
+    },
     get clock() {
       return clock;
     },

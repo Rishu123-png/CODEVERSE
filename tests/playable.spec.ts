@@ -30,16 +30,22 @@ test('in-world opening, native walking, vehicle cameras and menu pause', async (
       ).toBeVisible();
     });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter city', exact: true }).click();
   await page.waitForFunction(() => !!window.__CODEVERSE__);
   await expect(
     page.getByRole('meter', { name: 'Player health' }),
   ).toHaveAttribute('aria-valuenow', '100');
+  console.log(
+    'native flow: walk',
+    await page.evaluate(() => window.__CODEVERSE__),
+  );
   await page.keyboard.down('w');
   await page.waitForFunction(() => window.__CODEVERSE__!.z < 17.5);
   expect((await page.evaluate(() => window.__CODEVERSE__))!.motion).toBe(
     'Walk',
   );
   await page.keyboard.up('w');
+  console.log('native flow: bench');
   // Context/pose integration at a real authored bench; use native E, never a
   // test-only sit method. Positioning isolates interaction, not route acceptance.
   await page.evaluate(() =>
@@ -90,6 +96,7 @@ test('in-world opening, native walking, vehicle cameras and menu pause', async (
       )!
       .position.set(18, 0, 23.6),
   );
+  console.log('native flow: vehicle');
   await page.waitForFunction(() => window.__CODEVERSE__!.nearVehicle);
   await page.keyboard.press('e');
   await page.waitForFunction(

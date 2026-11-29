@@ -1,8 +1,10 @@
+import { CharacterHome } from './CharacterHome';
+import { characterCommand, hasSavedAppearance } from '../game/characterCatalog';
 import { MiniMap } from './MiniMap';
 import { cityRoute, roadAnchor } from '../game/navigation';
 import type { Position2 } from '../game/movement';
 import { CityMap } from './CityMap';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   GraphicsViewport,
   type GraphicsStatus,
@@ -42,6 +44,43 @@ export function App() {
     }
   });
   const [mapOpen, setMapOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
+  const closeHome = useCallback(
+    (confirmed = false) => {
+      const resume =
+        opening === 'playing' && (confirmed || hasSavedAppearance());
+      // Restore the gameplay camera/input in this event, not a later passive effect.
+      characterCommand({ kind: 'close', requestId: 0 });
+      window.dispatchEvent(
+        new CustomEvent('codeverse:overlay', { detail: !resume }),
+      );
+      if (resume) emit('resume');
+      setHomeOpen(false);
+      if (!confirmed && !hasSavedAppearance()) setOpening('menu');
+    },
+    [opening],
+  );
+  const openHome = () => {
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: true }),
+    );
+    setMapOpen(false);
+    setHelpOpen(false);
+    setHomeOpen(true);
+  };
+  const openMap = () => {
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: true }),
+    );
+    setMapOpen(true);
+  };
+  const closeMap = () => {
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: false }),
+    );
+    emit('resume');
+    setMapOpen(false);
+  };
   const [helpOpen, setHelpOpen] = useState(false);
   const diagnostics = new URLSearchParams(window.location.search).has(
     'diagnostics',
@@ -59,6 +98,7 @@ export function App() {
       )
         return;
       const k = e.key.toLowerCase();
+      if (homeOpen) return;
       if (opening !== 'playing') {
         if (k === 'escape' && opening === 'intro') setOpening('menu');
         return;
@@ -73,12 +113,24 @@ export function App() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (k === 'm') {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: !mapOpen }),
+          );
+          if (mapOpen) emit('resume');
           setMapOpen((v) => !v);
           setHelpOpen(false);
         } else if (k === 'h') {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: !helpOpen }),
+          );
+          if (helpOpen) emit('resume');
           setHelpOpen((v) => !v);
           setMapOpen(false);
         } else {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: false }),
+          );
+          emit('resume');
           setMapOpen(false);
           setHelpOpen(false);
         }
@@ -86,19 +138,14 @@ export function App() {
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [mapOpen, helpOpen, opening]);
+  }, [mapOpen, helpOpen, opening, homeOpen]);
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent('codeverse:overlay', {
-        detail: mapOpen || helpOpen || opening !== 'playing',
+        detail: homeOpen || mapOpen || helpOpen || opening !== 'playing',
       }),
     );
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('codeverse:overlay', { detail: false }),
-      );
-    };
-  }, [mapOpen, helpOpen, opening, status.phase]);
+  }, [mapOpen, helpOpen, opening, homeOpen, status.phase]);
   useEffect(() => {
     if (status.phase !== 'ready') return;
     window.dispatchEvent(
@@ -126,6 +173,7 @@ export function App() {
     }
     setHasPlayed(true);
     setOpening('playing');
+    if (!hasSavedAppearance()) openHome();
     setSettingsOpen(false);
     setHelpOpen(false);
     emit('resume');
@@ -144,6 +192,9 @@ export function App() {
   return (
     <main className="application" data-phase={status.phase}>
       <GraphicsViewport onStatus={setStatus} />
+      {homeOpen && status.phase === 'ready' && (
+        <CharacterHome firstVisit={!hasSavedAppearance()} onClose={closeHome} />
+      )}
       {mapOpen && opening === 'playing' && (
         <CityMap
           x={game.x}
@@ -152,10 +203,11 @@ export function App() {
           destination={destination}
           route={route}
           onDestination={chooseDestination}
-          onClose={() => setMapOpen(false)}
+          onClose={closeMap}
+          onHome={openHome}
         />
       )}
-      <header className="brandbar" hidden={opening !== 'playing'}>
+      <header className="brandbar" hidden={opening !== 'playing' || homeOpen}>
         <div className="brand">
           <span className="brand-symbol" aria-hidden="true">
             C<span>V</span>
@@ -201,7 +253,7 @@ export function App() {
           </small>
         </section>
       )}
-      {status.phase === 'ready' && opening !== 'playing' && (
+      {status.phase === 'ready' && opening !== 'playing' && !homeOpen && (
         <section
           className={`opening opening-${opening}`}
           aria-label="CodeVerse main menu"
@@ -230,6 +282,7 @@ export function App() {
               <button autoFocus onClick={play}>
                 {hasPlayed ? 'Continue' : 'Play'}
               </button>
+              <button onClick={openHome}>Character / Home</button>
               <button onClick={() => setSettingsOpen((v) => !v)}>
                 Settings
               </button>
@@ -291,7 +344,7 @@ export function App() {
           <span className="opening-location">CENTRAL PLAZA · CODEVERSE</span>
         </section>
       )}
-      {status.phase === 'ready' && opening === 'playing' && (
+      {status.phase === 'ready' && opening === 'playing' && !homeOpen && (
         <>
           {!mapOpen && !helpOpen && (
             <MiniMap
@@ -300,7 +353,7 @@ export function App() {
               heading={game.heading}
               health={game.health}
               route={route}
-              onOpen={() => setMapOpen(true)}
+              onOpen={openMap}
             />
           )}
           {game.health <= 0 && (

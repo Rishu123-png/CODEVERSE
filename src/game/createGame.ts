@@ -1,3 +1,8 @@
+import {
+  createCharacterSystem,
+  setCharacterHeadVisible,
+} from './characterSystem';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { createTrafficInfrastructure } from './trafficInfrastructure';
 import {
   CITY_SEATS,
@@ -582,14 +587,19 @@ export async function createGame(
       );
       sign.rotation.y = 0;
     }
-    const player = await load('hero.glb');
+    let player: Pick<
+      AssetContainer,
+      'rootNodes' | 'meshes' | 'animationGroups'
+    >;
+    const hero = await load('hero.glb');
+    player = hero;
     // Clone NPCs while asset-container roots are still parentless. Babylon's
     // instantiateModelsToScene traverses only parentless container roots; once
     // parented to player-controller it would silently produce empty male NPCs.
     const claims = new SeatReservations(),
       seating = new PlayerSeating(claims),
       interactions = new InteractionRegistry();
-    const life = await createCityLife(scene, player, shadow, signal, claims);
+    const life = await createCityLife(scene, hero, shadow, signal, claims);
     listeners.push(() => life.dispose());
     const roadSignals = createTrafficInfrastructure(scene);
     listeners.push(() => roadSignals.dispose());
@@ -656,7 +666,7 @@ export async function createGame(
       m.receiveShadows = true;
       m.isPickable = false;
     }
-    const clips = Object.fromEntries(
+    let clips = Object.fromEntries(
       player.animationGroups.map((g) => [g.name, g]),
     );
     Object.values(clips).forEach((g) => {
@@ -673,6 +683,25 @@ export async function createGame(
       clips.Idle.goToFrame(clips.Idle.from);
       clips.Idle.enableBlending = true;
     }
+    const characters = createCharacterSystem(
+      scene,
+      canvas,
+      signal,
+      life.characterSource,
+      playerRoot,
+      hero,
+      shadow,
+      (next) => {
+        player = next;
+        clips = Object.fromEntries(
+          next.animationGroups.map((g) => [g.name, g]),
+        );
+        active = '';
+      },
+    );
+    // Borrowed avatar materials must outlive every active/preview copy.
+    listeners.unshift(() => characters.dispose());
+    await characters.restore();
     // Spatially limit expensive shadow work while retaining distant skyline geometry.
     const staticCasters = [...(shadow.getShadowMap()?.renderList ?? [])];
     let shadowTick = 1;
@@ -830,6 +859,9 @@ export async function createGame(
         );
     }) as EventListener);
     on(window, 'codeverse:overlay', ((e: CustomEvent<boolean>) => {
+      // React may re-publish an unchanged overlay state after a synchronous
+      // menu close. Do not erase a movement key pressed just after resuming.
+      if (overlayOpen === e.detail) return;
       overlayOpen = e.detail;
       keys.clear();
       drag = undefined;
@@ -1057,10 +1089,10 @@ export async function createGame(
           );
         }
       }
-      for (const mesh of player.meshes) {
-        if (/m006_head|m006_opacity/.test(mesh.material?.name ?? ''))
-          mesh.visibility = life.driving && drivingCamera.mode === 2 ? 0 : 1;
-      }
+      setCharacterHeadVisible(
+        player.meshes,
+        !(life.driving && drivingCamera.mode === 2),
+      );
       shadowTick += dt;
       if (shadowTick > 0.35) {
         shadowTick = 0;
@@ -1069,6 +1101,8 @@ export async function createGame(
           map.renderList = [
             ...new Set([
               ...staticCasters.filter((m) => !m.isDisposed()),
+              // Selection can replace the player after the static snapshot.
+              ...player.meshes,
               ...streamedCasters,
               ...life.casters(),
             ]),
