@@ -94,5 +94,6 @@
       "sha256": "53818d3f45519451edd2bc60d6e59cd4057ecd381827463c5503da0439d0a5cf"
     }
   ],
-  "changes": "Metre conversion, PBR/texture packaging, shared in-place motion retargeting, authored constrained bench pose."
+  "changes": "Metre conversion, PBR/texture packaging, shared in-place motion retargeting, authored constrained bench pose.",
+  "characterPilotChanges": "Additional limb-length-constrained Sit and SitUrban steering samples on adult-01, adult-04 and adult-07 using scripts/art/prepare-player-poses.mjs; existing embedded image bytes retained exactly. The shared runtime head material roughness is 0.58. Not a new character art source or independent clothing/footwear system."
 }

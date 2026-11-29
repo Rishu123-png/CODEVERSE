@@ -35,6 +35,7 @@ const files = [
   ).map((s) => 'public/assets/library/' + s.file),
   ...manifest.flatMap((c) => ['public' + c.url, 'public' + c.lodUrl]),
   'public/assets/decoders/meshopt_decoder.js',
+  'public/assets/characters/graduation-cap.glb',
 ];
 const assets = [];
 for (const file of new Set(files)) {
