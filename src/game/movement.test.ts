@@ -37,15 +37,15 @@ describe('real plaza controller geometry', () => {
     expect(isBlocked(-5, 9.3)).toBe(true);
     expect(isBlocked(0, 18)).toBe(false);
   });
-  it('opens continuous city routes but retains real parcels, beds and developed edges', () => {
+  it('opens continuous city routes but retains real parcels and beds while opening the old edges', () => {
     expect(isBlocked(3, 18)).toBe(false);
     expect(isBlocked(8, 18)).toBe(true);
     expect(isBlocked(15, 28)).toBe(false);
     expect(isBlocked(0, 37)).toBe(false);
     expect(isBlocked(-24, -20)).toBe(false);
     expect(isBlocked(-43, -12)).toBe(true);
-    expect(isBlocked(57, 28)).toBe(true);
-    expect(isBlocked(0, 75)).toBe(true);
+    expect(isBlocked(57, 28)).toBe(false); // Former gate is now an avenue.
+    expect(isBlocked(0, 75)).toBe(false); // Former wall is now a connected block.
   });
   it('meets nominal ramp and road heights continuously', () => {
     expect(groundHeight(22.2)).toBe(0);
@@ -80,7 +80,7 @@ describe('real plaza controller geometry', () => {
   });
   it('does not exceed the site boundary with large diagonal input', () => {
     const p = moveWithCollision({ x: 20, z: 10 }, 200, 200);
-    expect(p.x).toBeLessThanOrEqual(57);
-    expect(p.z).toBeLessThanOrEqual(74);
+    expect(p.x).toBeLessThanOrEqual(198);
+    expect(p.z).toBeLessThanOrEqual(232);
   });
 });

@@ -1,0 +1,63 @@
+{
+  "repo": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "license": "MIT; ../licenses/rocketbox-MIT.txt",
+  "avatar": "Female Adult 02",
+  "motion": "Rocketbox shared adult idle/walk/run (retargeted by bone name)",
+  "files": [
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Export/Female_Adult_02.fbx",
+      "bytes": 580800,
+      "gitBlob": "9a165315f36c7a34e339919f84419a9f0b90fa0a",
+      "sha256": "71a9d3495d06e42e33f9276795bd75fea9d4779c5ad47f65490f049ae2b7eaa9"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Textures/f002_body_color.tga",
+      "bytes": 12582956,
+      "gitBlob": "5eb8ee83281a7526544a80ddf9804507670eb049",
+      "sha256": "94577d184374270beef531394253c864483b9b9cb2c58e30ecd9364e8baa9f29"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Textures/f002_body_normal.tga",
+      "bytes": 12582956,
+      "gitBlob": "abf938f475ef06475fe8b9e4438c101a768bdfe1",
+      "sha256": "02946f0f65850d58da08f9ed25b5b274089dfa4b2c27f171189d134cf50f6a08"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Textures/f002_head_color.tga",
+      "bytes": 12582956,
+      "gitBlob": "8f59bb553f24d3581de68bcf4683695c014bcc0f",
+      "sha256": "a258f150c9a185d0335b74bd16acb8f4c18eabf469e2e2ea97066e20aa475a66"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Textures/f002_head_normal.tga",
+      "bytes": 12582956,
+      "gitBlob": "87599b637b1816a17a02cadc0a74c944f1fe33ee",
+      "sha256": "9ae08c26e7c51524cceaa21c6a5d299b905b2af62291f896e438feeaa838f59a"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_02/Textures/f002_opacity_color.tga",
+      "bytes": 4194348,
+      "gitBlob": "3d930c42ed476ab3f58548e5ee33e10ea9f02a27",
+      "sha256": "6f6bde560371ac39cd65f8f1f26e0e7db8b8c7d6224c4139844a21593c962d45"
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_idle_breathe_01.max.fbx",
+      "bytes": 1397280,
+      "gitBlob": "735b406c2f19cf233f042bfe0424c2a15c053c95",
+      "sha256": "281735704260d96e882d13e3c77d0ede00ed5d2e40805cd305000b3e5cbb1090"
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
+      "bytes": 994336,
+      "gitBlob": "33955a38a7db608935477e7a0fd605dee5230c0c",
+      "sha256": "e6805ae6b6b49fe10f06c1b17b14ddde90d09b9fea689ac34793df252f44dcd0"
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx",
+      "bytes": 868752,
+      "gitBlob": "409f02a546e6746f385e70a353b30c639fa3a99b",
+      "sha256": "5a22052ea750805ea7e097310f36cd448c838e7c88bc842a78632d9606869fa8"
+    }
+  ]
+}

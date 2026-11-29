@@ -1,0 +1,98 @@
+{
+  "repo": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "license": "MIT; ../licenses/rocketbox-MIT.txt",
+  "files": [
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Export/Female_Adult_07.fbx",
+      "gitBlob": "0b8373661b0ba139a9e5bb0058c701b8760a4388",
+      "sha256": "faaa677ad270784b87538d16839c179b0930a121fa0bb3fed8f3ed189b33a98a"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Export/Female_Adult_07_facial.fbx",
+      "gitBlob": "af1c0f4b20f634e5213bfd3170b75b41b6fd5073",
+      "sha256": "88b359300657ea0efdbb34de7ab804db8b43c58b2dc143c62ed2615e75936fbc"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_color.tga",
+      "gitBlob": "680a60b978fc8cdb769c1b934df002849c9a117f",
+      "sha256": "9a2e740bce46ff2e00c8a24074ee28a1d63198024d03718d5fde6cbfe7ef0fd3"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_normal.tga",
+      "gitBlob": "7cd6fb54b9e395667bc8887eb1c2b7b9c089bb9f",
+      "sha256": "21a439db76068e88e9bec36cc32c678e339c13d23f897eb197711381daf272a9"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_specular.tga",
+      "gitBlob": "fdb2d29273a8b76fe341408b4b2ddf39bc572576",
+      "sha256": "694409439c8ee5c35052b7eacff2f3640e1b29da96819616869308ea4452497f"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_color.tga",
+      "gitBlob": "002178145d7acf33268183ceb639c72e60ebb81a",
+      "sha256": "65e399a091d27b2e66f202ba3628c270f513f80a1ea5776771f5e9239ddeed15"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_normal.tga",
+      "gitBlob": "6dcc7b40e0efc268990ec384a81ee02289381886",
+      "sha256": "0e9ca730fe44b83bf5024673d8973ef5c0a04cc6817af42a27b4471c5bc3d5e5"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_specular.tga",
+      "gitBlob": "6c3bc5518a3d28b3b4bf583829b59e6eedcfa33c",
+      "sha256": "d3f1ac4e0f26218e9a07eea3345c5b8b2d24b24a1daa06b9fcb45009ba0d9dd0"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_opacity_color.tga",
+      "gitBlob": "cb855dcfacb50fe670642822d9323513720d70eb",
+      "sha256": "c7c59dfb5f79160ac7cb88091b7c3e9148f9868008915f35ebfe29dc34e917c1"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Export/Male_Adult_01.fbx",
+      "gitBlob": "fdaf4aa7d15054f1601740ea1a09cf111938d210",
+      "sha256": "8d1edb51b4dc3427ae2456f4407fc105532c145dd019e53cd42bab31cc948a29"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Export/Male_Adult_01_facial.fbx",
+      "gitBlob": "b2ee0c45c974f49edbfd9c23e8da43a43910b021",
+      "sha256": "55771cbbcffb8204dcfe450784c8439ee27bfa48efffc48d325b55ee4bd04388"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_body_color.tga",
+      "gitBlob": "818ec72b6c69655c5853ab0eb1efdd6ab40b2bf0",
+      "sha256": "6a048a6b2140a1f5293798ca286be64fd0de6d79572e1273ff5765bd578f463f"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_body_normal.tga",
+      "gitBlob": "31168ae5dca1085bb433988ff18f37fefe7dba0a",
+      "sha256": "c9892e80c56890f6f5365627835286c2d4d2cc34cc473f6788fe3d560a52fb69"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_body_specular.tga",
+      "gitBlob": "525c3d89d06bc75b5fd1de4b310f17ee03aff148",
+      "sha256": "c071a46bf86f2cc0062ccddae770a9bc21ebae325634439ac3cc1ed4d92fd684"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_head_color.tga",
+      "gitBlob": "0becf592ac705b4a2be8a63aa164266ac2a09d9c",
+      "sha256": "f5b64e4894930d438f7c419c3c9d0bba1f95fa4de9af078b762ea55bfca1ab85"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_head_normal.tga",
+      "gitBlob": "9d2385bd43ec4e2bbc1712168d5317d06f9941e7",
+      "sha256": "5ef5ae404c9276f17641e392d0d4bdbe5fb23e94f28238b23a381e6a357c42ea"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_head_specular.tga",
+      "gitBlob": "52b700ec4766105fad73bfc8415036d5db26d2a4",
+      "sha256": "c051336b12d443cbd0e04dc3f1ce4109d420f426198aa02a1a1451b87e9a7831"
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_01/Textures/m002_opacity_color.tga",
+      "gitBlob": "a4088df07a8896761bd209d304b12310f90e5003",
+      "sha256": "53818d3f45519451edd2bc60d6e59cd4057ecd381827463c5503da0439d0a5cf"
+    }
+  ],
+  "changes": "Metre conversion, PBR/texture packaging, shared in-place motion retargeting, authored constrained bench pose."
+}

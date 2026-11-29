@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'public/assets/decoders/**', // Pinned upstream MIT codec, kept verbatim.
       '.cache/**',
       'playwright-report/**',
       'test-results/**',

@@ -1,6 +1,12 @@
 import { captureFrame } from './captureFrame';
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('codeverse:visited', '1'),
+  );
+});
+
 // These overrides exercise explicit capability failure paths; they do not
 // simulate a successful WebGPU adapter or count as hardware validation.
 const disableWebGPU = () => {

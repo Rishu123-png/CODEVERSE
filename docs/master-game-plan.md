@@ -1,6 +1,6 @@
 # CodeVerse — Master Game Plan
 
-> **Current execution update — 2026-11-27:** the owner explicitly approved bounded G1 implementation. An actual early playable is implemented; see [G1 handoff](g1-playable-handoff.md). The planning submission status and prerequisite gates below are historical where superseded by that approval. Final visual, physical-performance and pipeline acceptance are still separate and incomplete. Later-system scope is not expanded.
+> **Historical long-term vision.** Current authorized PR2 work, controls and limitations are in the root README. Earlier scope gates and asset candidates below are historical, not current implementation restrictions or acquired assets. The owner handles gameplay video review; old evidence/report links were retired during repository cleanup.
 
 Date: 2026-11-27
 

@@ -1,6 +1,15 @@
+import { FootprintIndex } from './spatialIndex';
+import {
+  WORLD_BOUNDS,
+  SIGNAL_POLES,
+  PUBLIC_OBSTACLES,
+  WORLD_PARCELS,
+  parcelFootprints,
+  CITY_TREES,
+  roadDistance as cityRoadDistance,
+} from './cityLayout';
 import {
   CITY_BLOCKS,
-  DISTRICT_BOUNDS,
   STREET_TREES,
   ACCENT_TREES,
   STREET_BENCHES,
@@ -11,7 +20,17 @@ export interface Position2 {
 }
 export const SPAWN = { x: 0, z: 18 };
 const RADIUS = 0.3;
+const parcels = [...CITY_BLOCKS, ...WORLD_PARCELS.flatMap(parcelFootprints)];
+export const TREE_TRUNKS = [
+  ...STREET_TREES,
+  ...ACCENT_TREES,
+  ...CITY_TREES.map((p) => [p[0], p[2]]),
+];
 const obstacles = [
+  ...PUBLIC_OBSTACLES,
+  ...[43, 90].flatMap((x) =>
+    [154, 169, 186, 202].map((z) => ({ x, z, w: 2.1, d: 0.7 })),
+  ),
   { x: -8, z: 5, w: 2.15, d: 1.05 },
   { x: 8, z: 5, w: 2.15, d: 1.05 },
   { x: -8, z: 9, w: 2.15, d: 1.05 },
@@ -26,8 +45,32 @@ const obstacles = [
     { x: side * 18, z: 11, w: 0.36, d: 0.36 },
   ]),
 ];
+/** Actual solid envelopes, without the pedestrian navigation clearance.
+ * Cars must not reuse the .65/1.55m walking buffers at every body sample. */
+export const WORLD_SOLIDS = [
+  ...parcels,
+  ...obstacles,
+  ...SIGNAL_POLES.map((p) => ({ x: p.x, z: p.z, w: 0.18, d: 0.18 })),
+  ...STREET_BENCHES.map(([x, z]) => ({ x, z, w: 2.1, d: 0.65 })),
+  { x: 44, z: 9, w: 6.4, d: 5.8 },
+  { x: 67, z: 177, w: 7, d: 29 },
+  ...[-1, 1].map((side) => ({ x: side * 8, z: 18, w: 7.1, d: 8.3 })),
+];
+export const SOLID_INDEX = new FootprintIndex(WORLD_SOLIDS, 4);
+export const TRUNK_INDEX = new FootprintIndex(
+  TREE_TRUNKS.map(([x, z]) => ({ x, z, w: 0.86, d: 0.86 })),
+  4,
+);
+const parcelIndex = new FootprintIndex(parcels, 1.55);
+const obstacleIndex = new FootprintIndex(obstacles, RADIUS);
+const signalIndex = new FootprintIndex(
+  SIGNAL_POLES.map((p) => ({ ...p, w: 0.8, d: 0.8 })),
+);
+const benchIndex = new FootprintIndex(
+  STREET_BENCHES.map(([x, z]) => ({ x, z, w: 2.7, d: 1.66 })),
+);
 export function isBlocked(x: number, z: number): boolean {
-  const B = DISTRICT_BOUNDS;
+  const B = WORLD_BOUNDS;
   if (
     x < B.minX + 0.3 ||
     x > B.maxX - 0.3 ||
@@ -35,40 +78,41 @@ export function isBlocked(x: number, z: number): boolean {
     z > B.maxZ - 0.3
   )
     return true;
-  if (Math.abs(x) > 55.8 && Math.abs(z - 28) < 4.5) return true;
-  if ((z < -58.7 || z > 72.7) && Math.abs(Math.abs(x) - 29) < 4.1) return true;
   if (
-    CITY_BLOCKS.some(
-      (b) =>
-        Math.abs(x - b.x) < b.w / 2 + 0.65 &&
-        Math.abs(z - b.z) < b.d / 2 + 1.55,
-    )
+    parcelIndex
+      .at(x, z)
+      .some(
+        (b) =>
+          Math.abs(x - b.x) < b.w / 2 + 0.65 &&
+          Math.abs(z - b.z) < b.d / 2 + 1.55,
+      )
   )
     return true;
-  if (
-    [...STREET_TREES, ...ACCENT_TREES].some(
-      ([X, Z]) => Math.hypot(x - X, z - Z) < 0.43,
-    )
-  )
+  if (signalIndex.at(x, z).some((p) => Math.hypot(x - p.x, z - p.z) < 0.4))
+    return true;
+  if (TRUNK_INDEX.at(x, z).some((p) => Math.hypot(x - p.x, z - p.z) < 0.43))
     return true;
   if (
-    STREET_BENCHES.some(
-      ([X, Z]) => Math.abs(x - X) < 1.35 && Math.abs(z - Z) < 0.83,
-    )
+    benchIndex
+      .at(x, z)
+      .some((p) => Math.abs(x - p.x) < 1.35 && Math.abs(z - p.z) < 0.83)
   )
     return true;
   if (Math.abs(x - 44) < 3.5 && Math.abs(z - 9) < 3.2) return true;
+  if (Math.abs(x - 67) < 3.8 && Math.abs(z - 177) < 14.8) return true;
   const bx = Math.min(Math.abs(x), 15.8);
   const front = Math.sqrt(22 * 22 - bx * bx) - 22;
   if (Math.abs(x) < 15.8 + RADIUS && z < front + RADIUS && z > -24.3 - RADIUS)
     return true;
   if (z > 13.6 && z < 22.45 && Math.abs(Math.abs(x) - 8) < 3.85) return true;
 
-  return obstacles.some(
-    (o) =>
-      Math.abs(x - o.x) < o.w / 2 + RADIUS &&
-      Math.abs(z - o.z) < o.d / 2 + RADIUS,
-  );
+  return obstacleIndex
+    .at(x, z)
+    .some(
+      (o) =>
+        Math.abs(x - o.x) < o.w / 2 + RADIUS &&
+        Math.abs(z - o.z) < o.d / 2 + RADIUS,
+    );
 }
 export function moveWithCollision(
   p: Position2,
@@ -87,6 +131,7 @@ export function moveWithCollision(
 export function groundHeight(z: number, x = 0): number {
   // Kinematic feet follow the same road/pavement sections as the authored mesh.
   const roadDistance = Math.min(
+    cityRoadDistance(x, z),
     Math.abs(z - 28) - 4,
     Math.abs(z + 36) - 3.5,
     Math.abs(z - 68) - 3.5,

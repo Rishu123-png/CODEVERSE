@@ -25,7 +25,7 @@ button:focus-visible {
   position: relative;
   width: 100%;
   height: 100dvh;
-  min-height: 480px;
+  min-height: 240px;
   overflow: hidden;
 }
 .graphics-viewport {
@@ -390,4 +390,451 @@ kbd {
 }
 .location p {
   font-size: 10px;
+}
+
+.city-map {
+  position: absolute;
+  z-index: 20;
+  right: 2rem;
+  top: 6rem;
+  width: min(560px, calc(100vw - 4rem));
+  max-height: 80vh;
+  overflow: auto;
+  padding: 1.4rem;
+  background: rgba(15, 30, 38, 0.97);
+  color: #eef1ea;
+  border: 1px solid #59666a;
+  box-shadow: 0 18px 60px #0008;
+  border-radius: 12px;
+}
+.city-map header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+.city-map h2 {
+  font-size: 1.1rem;
+  margin: 0.4rem 0 1rem;
+}
+.city-map svg {
+  width: 100%;
+  max-height: 55vh;
+}
+.city-map p,
+.city-map small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* World-first presentation: help/diagnostics are opt-in, never a default dashboard. */
+.application[data-phase='ready'] .brandbar {
+  padding: 18px 24px;
+  background: none;
+}
+.application[data-phase='ready'] .brand-symbol,
+.application[data-phase='ready'] .brand-caption {
+  display: none;
+}
+.application[data-phase='ready'] .brand strong {
+  font-size: 12px;
+  letter-spacing: 4px;
+  text-shadow: 0 1px 8px #000;
+  opacity: 0.75;
+}
+.district-label {
+  position: absolute;
+  left: 24px;
+  top: 43px;
+  font-size: 11px;
+  color: #e9e6de;
+  text-shadow: 0 1px 6px #000;
+  pointer-events: none;
+}
+.game-actions {
+  position: absolute;
+  bottom: 18px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.game-actions button {
+  background: #14202ac4;
+  border: 1px solid #d5e4e326;
+  border-radius: 5px;
+  padding: 8px 12px;
+  color: #e4e8e8;
+  font-size: 11px;
+}
+.game-actions kbd {
+  margin-right: 6px;
+}
+.game-actions output {
+  padding: 8px 14px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #000;
+}
+.game-actions small {
+  font-size: 10px;
+}
+.session-info[hidden] {
+  display: none;
+}
+.interaction-prompt {
+  left: 22px;
+  bottom: 20px;
+  transform: none;
+  padding: 10px 14px;
+  min-width: 0;
+}
+.control-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 12px;
+}
+.control-list dt {
+  color: #aabbc4;
+}
+.control-list dd {
+  margin: 0;
+}
+.info-panel {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.info-panel details {
+  font-size: 11px;
+  color: #b1c2cb;
+  margin: 14px 0;
+}
+.info-panel a {
+  color: #9acff3;
+}
+.city-map {
+  position: absolute;
+  z-index: 20;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(850px, 95vw);
+  max-height: 95dvh;
+  overflow: auto;
+  background: #101d24f5;
+  box-shadow: 0 30px 100px #000a;
+}
+.city-map svg {
+  max-height: 65dvh;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 10px;
+  color: #9fb4bb;
+}
+/* Real, north-up street data; no decorative invented minimap grid. */
+.minimap {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  border: 3px solid #dae7df85;
+  box-shadow: 0 3px 20px #0006;
+  background: #15252c;
+  cursor: pointer;
+}
+.minimap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.map-north {
+  position: absolute;
+  top: 4px;
+  left: calc(50% - 5px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px #000;
+}
+.destination-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.destination-picker select {
+  flex: 1;
+  background: #233943;
+  color: #f2eee6;
+  border: 1px solid #586a6e;
+  border-radius: 5px;
+  padding: 8px;
+  max-width: 65%;
+}
+.city-map svg {
+  cursor: crosshair;
+  max-height: 59dvh;
+}
+.map-legend button {
+  margin-left: auto;
+  padding: 5px 12px;
+  font-size: 11px;
+}
+.interaction-prompt {
+  left: 194px;
+  bottom: 24px;
+}
+@media (max-height: 520px) {
+  .minimap {
+    width: 110px;
+    height: 110px;
+  }
+  .interaction-prompt {
+    left: 148px;
+  }
+  .city-map {
+    padding: 14px;
+  }
+  .city-map h2 {
+    font-size: 19px;
+  }
+  .destination-picker {
+    margin: 4px 0;
+  }
+  .city-map svg {
+    max-height: 48dvh;
+  }
+}
+
+/* Health is a true arc, outside the clipped geographic map. */
+.minimap {
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.minimap .minimap-geography {
+  position: absolute;
+  inset: 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #15252c;
+}
+.minimap .health-ring {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.health-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.health-track {
+  stroke: #0b171dcc;
+}
+.health-value {
+  stroke: #afc9bc;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition:
+    stroke-dashoffset 0.3s ease,
+    stroke 0.5s;
+}
+.minimap[data-low='true'] .health-value {
+  stroke: #cf8576;
+}
+.map-north {
+  top: 12px;
+}
+
+.opening {
+  position: absolute;
+  inset: 0;
+  color: #f2eee4;
+  background: linear-gradient(90deg, #07121cd9, transparent 80%);
+  z-index: 12;
+}
+.opening-title {
+  position: absolute;
+  left: 8vw;
+  top: 24%;
+  text-shadow: 0 3px 30px #0008;
+}
+.opening-title h1 {
+  font-size: clamp(34px, 6vw, 90px);
+  letter-spacing: -0.06em;
+  margin: 12px 0;
+  font-weight: 800;
+}
+.opening-title h1 span {
+  font-weight: 300;
+  color: #c2d2c7;
+}
+.opening-title p {
+  letter-spacing: 0.16em;
+  font-size: clamp(10px, 1.1vw, 15px);
+}
+.cinema-top,
+.cinema-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6%;
+  background: #03070b;
+  pointer-events: none;
+}
+.cinema-top {
+  top: 0;
+}
+.cinema-bottom {
+  bottom: 0;
+}
+.opening-menu {
+  position: absolute;
+  left: 8vw;
+  top: 48%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 220px;
+}
+.opening-menu > button {
+  text-align: left;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 9px 18px;
+  color: #e9ebe3;
+  font-size: 17px;
+  letter-spacing: 0.09em;
+}
+.opening-menu > button:hover,
+.opening-menu > button:focus-visible {
+  border-color: #b9cfc0;
+  background: #cad8ce18;
+  outline: 0;
+}
+.opening-intro .opening-title {
+  animation: city-title 2s ease both;
+  top: 43%;
+}
+.skip-intro {
+  position: absolute;
+  right: 5vw;
+  bottom: 10%;
+  background: #0a17247d;
+  border: 1px solid #c6d3c444;
+}
+.opening-location {
+  position: absolute;
+  left: 8vw;
+  bottom: 9%;
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  color: #c1cfc6;
+}
+.opening-settings,
+.opening-controls {
+  position: absolute;
+  left: calc(100% + 45px);
+  top: 0;
+  width: 280px;
+  padding: 20px;
+  background: #0b1924e8;
+  border: 1px solid #b7caba33;
+  font-size: 12px;
+}
+.opening-settings label {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+}
+.opening-settings input {
+  width: 100%;
+  margin: 20px 0;
+}
+.opening-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.opening-controls dd {
+  margin: 0;
+  color: #b8cbc0;
+}
+@keyframes city-title {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 650px) {
+  .opening-title {
+    top: 18%;
+  }
+  .opening-menu {
+    top: 38%;
+    min-width: 160px;
+  }
+  .opening-settings,
+  .opening-controls {
+    left: 0;
+    top: 100%;
+    width: 260px;
+    padding: 10px;
+  }
+  .opening-location {
+    bottom: 7%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening-intro .opening-title {
+    animation: none;
+  }
+  .health-value {
+    transition: none;
+  }
+}
+
+.brandbar[hidden] {
+  display: none;
+}
+
+@media (max-width: 650px) {
+  .opening-settings,
+  .opening-controls {
+    position: fixed;
+    left: 43%;
+    right: 5%;
+    top: 38%;
+    width: auto;
+    max-height: 52%;
+    overflow: auto;
+    font-size: 10px;
+    gap: 8px;
+  }
+  .opening-controls {
+    grid-template-columns: 1fr;
+  }
+  .opening-controls dd {
+    margin-bottom: 4px;
+  }
 }

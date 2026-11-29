@@ -89,6 +89,10 @@ export const STREET_TREES = [
 ];
 
 export const STREET_BENCHES = [
+  [-209, -172],
+  [-65, -172],
+  [64, -172],
+  [136, -172],
   [-48, 16],
   [-39, 16],
   [39, 18],

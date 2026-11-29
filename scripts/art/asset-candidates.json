@@ -1,0 +1,1490 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-11-27",
+  "scope": "Internal research inventory, not a runtime manifest or adoption approval",
+  "indexReview": {
+    "url": "https://vinish.dev/free-3d-models/categories",
+    "chunksRead": [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
+    ],
+    "publishedCategoryCount": 653,
+    "publishedModelCount": 7788,
+    "note": "Entire index read; counts are publisher claims. Selected pack pages reviewed in depth, not all 7,788 binaries."
+  },
+  "priorities": {
+    "P0": "Four vehicle files first; no fleet replacement until file and gameplay checks",
+    "P1": "Five small street candidates and two tree inspection samples; no automatic imports",
+    "P2": "Small character/animation comparison after vehicle gate",
+    "P3": "Reserve architecture, service vehicles and one-room interior candidates, not an import queue"
+  },
+  "coverage": [
+    {
+      "category": "vehicles",
+      "packPagesReviewed": [
+        "realistic-cars",
+        "supercars",
+        "sports-cars",
+        "pickups-and-suvs",
+        "city-and-micro-cars",
+        "limousines-and-wedding-cars",
+        "motorcycles",
+        "buses",
+        "vans",
+        "trucks",
+        "emergency-vehicles",
+        "low-poly-cars"
+      ],
+      "indexOnlyLeads": [
+        "taxis",
+        "electric-cars-and-chargers",
+        "delivery-and-postal-vehicles",
+        "garbage-and-street-cleaning",
+        "semi-trucks",
+        "truck-trailers"
+      ],
+      "conclusion": "Separate hero and traffic tiers. Many cars appear related by published dimensions; do not count trim variants as new silhouettes. Micro cars, buses and vans advertise opening doors; realistic-cars hero doors are fused. No vehicle binary obtained."
+    },
+    {
+      "category": "population",
+      "packPagesReviewed": [
+        "casual-people",
+        "workers-and-jobs",
+        "character-animations"
+      ],
+      "indexOnlyLeads": [
+        "people",
+        "business-people",
+        "older-people",
+        "police-and-firefighters",
+        "doctors-and-nurses",
+        "hairstyles",
+        "suits-and-uniforms"
+      ],
+      "conclusion": "Casual/workers advertise a 17-bone rig and Idle/Walk/Run. Animation mannequins advertise 65 Mixamo-named bones and 36 original procedural clips, not purchased motion capture. Retarget and visually evaluate; hollow clothing and display-head hair are not ready character variants. Shopkeeper-specific work clips not established."
+    },
+    {
+      "category": "architecture",
+      "packPagesReviewed": [
+        "apartment-buildings",
+        "office-buildings",
+        "modular-wall-kit",
+        "shops"
+      ],
+      "indexOnlyLeads": [
+        "houses",
+        "suburban-houses",
+        "modern-villas",
+        "skyscrapers",
+        "balconies-and-railings",
+        "roofs-and-chimneys",
+        "doors",
+        "windows",
+        "stairs-and-ladders",
+        "floors-and-tiles",
+        "factories-and-warehouses",
+        "fences-and-gates"
+      ],
+      "conclusion": "Apartments explicitly lack interiors and use painted windows; shops have shallow window displays, not usable rooms. Whole plots include landscaping and sometimes parked cars: separate these before fitting existing parcels. Modular walls use 4m widths / 3.2m floors, not automatically the existing high-street grid."
+    },
+    {
+      "category": "street-infrastructure",
+      "packPagesReviewed": ["street-props", "bus-stops-and-shelters"],
+      "indexOnlyLeads": [
+        "street-lamps",
+        "traffic-lights-and-barriers",
+        "road-signs",
+        "benches",
+        "sidewalk-and-curb-kit",
+        "phone-booths",
+        "power-lines-and-substations",
+        "electrical-panels",
+        "mailboxes"
+      ],
+      "conclusion": "Prefer replacements for weak existing assets, not duplicate signals or pavements. Keep traffic phases, collision ownership, seat focus/occupancy and crossing/driveway access consistent. Bus seats require actual seat anchors."
+    },
+    {
+      "category": "street-businesses",
+      "packPagesReviewed": ["kiosks-and-newsstands", "shops", "cafe"],
+      "indexOnlyLeads": [
+        "market-stalls",
+        "flower-shop",
+        "shop-displays",
+        "clothing-store",
+        "bakery",
+        "restaurant-kitchen",
+        "diners-and-restaurants",
+        "neon-signs",
+        "signs-and-notices",
+        "poster-and-frame-mockups",
+        "outdoor-furniture"
+      ],
+      "conclusion": "Start with one staffed coffee kiosk or newsstand composition along an existing commercial apron. Blank/abstract signs require original readable CodeVerse artwork. Shop windows are not enterable interiors."
+    },
+    {
+      "category": "vegetation",
+      "packPagesReviewed": ["trees", "broadleaf-trees"],
+      "indexOnlyLeads": [
+        "bushes-and-hedges",
+        "grass-and-ground-cover",
+        "flowers",
+        "park-kit",
+        "garden",
+        "conifers",
+        "palms",
+        "vines-and-ivy",
+        "ferns-and-moss",
+        "indoor-plants",
+        "fruit-trees",
+        "autumn-trees"
+      ],
+      "conclusion": "Use district-appropriate species/spacing. Oak and birch files inspected from a credited mirror. Both lack authored LODs/animation. Alpha-mask cards need overdraw/shadow tests; collision should follow trunk, not canopy bounds. No repeated full-crown collision obstacles."
+    },
+    {
+      "category": "interiors",
+      "packPagesReviewed": ["cafe", "modular-wall-kit"],
+      "indexOnlyLeads": [
+        "furniture",
+        "tables",
+        "chairs",
+        "sofas",
+        "beds",
+        "wardrobes-and-dressers",
+        "desks",
+        "shelves-and-bookcases",
+        "office-equipment",
+        "meeting-room",
+        "reception-and-lobby",
+        "modern-living-room-set",
+        "kitchen",
+        "bathroom",
+        "home-decor",
+        "supermarket",
+        "library"
+      ],
+      "conclusion": "Pilot one existing shop bay first, not a city-wide interior engine. Cafe small-prop density can be expensive: 56k-triangle espresso machine / 72k counter are not automatically efficient. Later office reception and a residential ground-floor room are candidates."
+    },
+    {
+      "category": "service-and-atmosphere",
+      "packPagesReviewed": ["construction", "street-props"],
+      "indexOnlyLeads": [
+        "cranes-and-lifts",
+        "building-materials",
+        "bricks-rubble-and-debris",
+        "urban-alley",
+        "trash-and-litter",
+        "game-props",
+        "warehouse",
+        "barrels-and-drums",
+        "garage-and-workshop",
+        "post-office-and-parcels",
+        "safety-gear",
+        "storage-tanks",
+        "pipes-and-valves"
+      ],
+      "conclusion": "One fenced maintenance/work area can give a block identity. Do not scatter rubble, bins or equipment randomly. Containers/yard objects must not obstruct valid parking, exits or population routes."
+    }
+  ],
+  "unknownUntilFileInspection": [
+    "exact bytes and SHA-256",
+    "real node hierarchy, pivots, scale and orientation",
+    "geometry quality, topology and actual triangles",
+    "material count, image dimensions, samplers, extensions and external dependencies",
+    "skin/animation quality and LOD availability",
+    "individual delivered licence/credits notices"
+  ],
+  "adoptionGate": [
+    "verify delivered licence/author/source, preserve notices and document modifications in public/assets/city/ATTRIBUTION.md plus per-asset provenance",
+    "inspect geometry/materials/collision/scale and author optimization/LODs appropriate to role",
+    "load within existing Babylon game, WebGPU and WebGL2; test actual intended behaviour/cameras/materials",
+    "retain streamed ownership/disposal, avoid deduplicating third-party textures by generic names, instance compatible static geometry only",
+    "owner gameplay review decides visual acceptance; tests/triangle counts/load success cannot approve visuals"
+  ],
+  "candidates": [
+    {
+      "id": "hot-hatchback",
+      "category": "vehicles",
+      "priority": "P0",
+      "originalName": "Hot Hatchback",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/realistic-cars",
+      "downloadUrl": "https://models.vinish.dev/realistic-cars/hot-hatchback.glb",
+      "advertised": {
+        "triangles": 143168,
+        "fileSize": "3.8 MB",
+        "dimensionsW_D_H_m": [2.1, 4.22, 1.5],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Compact performance hatchback pilot; compare against supplied blue hatch reference",
+      "requiredWork": [
+        "Inspect actual panel/glass/headlamp/cabin geometry before accepting proportions or quality",
+        "Check 4 separate wheel pivots, signed roll, steering geometry, glass transparency and caliper independence",
+        "Doors/bonnet/boot are publisher-confirmed fused Body: Blender separation, jambs and hinges needed for opening entry/exit",
+        "No LODs established: author traffic LODs; calibrate collision/seat/eye/driver hardpoints at real scale",
+        "Verify delivered credit, all materials/textures/required extensions and WebGL2/WebGPU driving/camera/streaming performance"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "luxury-limousine",
+      "category": "vehicles",
+      "priority": "P0",
+      "originalName": "Luxury Limousine",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/realistic-cars",
+      "downloadUrl": "https://models.vinish.dev/realistic-cars/luxury-limousine.glb",
+      "advertised": {
+        "triangles": 151956,
+        "fileSize": "3.9 MB",
+        "dimensionsW_D_H_m": [2.3, 5.49, 1.64],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Flagship luxury sedan pilot: standard 5.49m body, not an 8m stretch; replaces earlier executive-sedan research preference",
+      "requiredWork": [
+        "Inspect actual panel/glass/headlamp/cabin geometry before accepting proportions or quality",
+        "Check 4 separate wheel pivots, signed roll, steering geometry, glass transparency and caliper independence",
+        "Doors/bonnet/boot are publisher-confirmed fused Body: Blender separation, jambs and hinges needed for opening entry/exit",
+        "No LODs established: author traffic LODs; calibrate collision/seat/eye/driver hardpoints at real scale",
+        "Verify delivered credit, all materials/textures/required extensions and WebGL2/WebGPU driving/camera/streaming performance"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "luxury-suv",
+      "category": "vehicles",
+      "priority": "P0",
+      "originalName": "Luxury SUV",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/realistic-cars",
+      "downloadUrl": "https://models.vinish.dev/realistic-cars/luxury-suv.glb",
+      "advertised": {
+        "triangles": 157159,
+        "fileSize": "4.3 MB",
+        "dimensionsW_D_H_m": [2.35, 4.96, 1.85],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Upright luxury SUV pilot; catalogue proportions still need direct comparison against reference",
+      "requiredWork": [
+        "Inspect actual panel/glass/headlamp/cabin geometry before accepting proportions or quality",
+        "Check 4 separate wheel pivots, signed roll, steering geometry, glass transparency and caliper independence",
+        "Doors/bonnet/boot are publisher-confirmed fused Body: Blender separation, jambs and hinges needed for opening entry/exit",
+        "No LODs established: author traffic LODs; calibrate collision/seat/eye/driver hardpoints at real scale",
+        "Verify delivered credit, all materials/textures/required extensions and WebGL2/WebGPU driving/camera/streaming performance"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "mid-engine-supercar",
+      "category": "vehicles",
+      "priority": "P0",
+      "originalName": "Mid-Engine Supercar",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/realistic-cars",
+      "downloadUrl": "https://models.vinish.dev/realistic-cars/mid-engine-supercar.glb",
+      "advertised": {
+        "triangles": 129311,
+        "fileSize": "3.8 MB",
+        "dimensionsW_D_H_m": [2.15, 4.46, 1.16],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Low sculpted supercar pilot; inspect curves/aero/cockpit rather than approve by triangles",
+      "requiredWork": [
+        "Inspect actual panel/glass/headlamp/cabin geometry before accepting proportions or quality",
+        "Check 4 separate wheel pivots, signed roll, steering geometry, glass transparency and caliper independence",
+        "Doors/bonnet/boot are publisher-confirmed fused Body: Blender separation, jambs and hinges needed for opening entry/exit",
+        "No LODs established: author traffic LODs; calibrate collision/seat/eye/driver hardpoints at real scale",
+        "Verify delivered credit, all materials/textures/required extensions and WebGL2/WebGPU driving/camera/streaming performance"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "super-suv",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Super SUV",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/supercars",
+      "downloadUrl": "https://vinish-models.pages.dev/supercars/super-suv.glb",
+      "advertised": {
+        "triangles": 152451,
+        "fileSize": "4.2 MB",
+        "dimensionsW_D_H_m": [2.35, 4.96, 1.85],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later Super SUV candidate, not automatically distinct from Luxury SUV",
+      "requiredWork": [
+        "Check silhouette/topology overlap with Luxury SUV",
+        "Same fused-door and hero-LOD/rig checks as P0"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "electric-hypercar",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Electric Hypercar",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/supercars",
+      "downloadUrl": "https://vinish-models.pages.dev/supercars/electric-hypercar.glb",
+      "advertised": {
+        "triangles": 131880,
+        "fileSize": "3.8 MB",
+        "dimensionsW_D_H_m": [2.15, 4.44, 1.11],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later hypercar reserve",
+      "requiredWork": [
+        "Check genuinely distinct silhouette, sculpted surface quality and usable low cockpit",
+        "Same P0 vehicle verification; do not add during pilot"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "city-five-door",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Five-Door City Car",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/city-and-micro-cars",
+      "downloadUrl": null,
+      "advertised": {
+        "triangles": 98364,
+        "fileSize": "3.0 MB",
+        "dimensionsW_D_H_m": [2.01, 3.78, 1.84],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Everyday traffic/parked reserve with advertised opening doors, not performance-hatch substitute",
+      "requiredWork": [
+        "Obtain GLB using page viewer Download; direct binary URL not established",
+        "Check Door/Rear Door/Tailgate and Wheel_Front/Rear naming; not identical to P0 wheel convention",
+        "Published description says 3.65m while overall bounds say 3.78m; measure body/mirrors rather than silently rescale",
+        "Author LODs and assess shape against realistic art direction"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "city-bus",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "City Bus",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/buses",
+      "downloadUrl": "https://vinish-models.pages.dev/buses/city-bus.glb",
+      "advertised": {
+        "triangles": 135654,
+        "fileSize": "5.1 MB",
+        "dimensionsW_D_H_m": [2.98, 12.17, 3.19],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later transit silhouette; close bus rather than dense traffic",
+      "requiredWork": [
+        "Validate folding doors, wheels, full cabin, turning envelope and curb clearance; derive distant LODs"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "panel-van",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Panel Van",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/vans",
+      "downloadUrl": "https://vinish-models.pages.dev/vans/panel-van.glb",
+      "advertised": {
+        "triangles": 117700,
+        "fileSize": "3.5 MB",
+        "dimensionsW_D_H_m": [2.56, 5.67, 2.83],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later delivery/service silhouette",
+      "requiredWork": [
+        "Advertised hinged/sliding doors and cargo cabin; actual pivots, routes and LODs unverified"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "street-motorcycle",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Street Motorcycle",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/motorcycles",
+      "downloadUrl": "https://models.vinish.dev/motorcycles/street-motorcycle.glb",
+      "advertised": {
+        "triangles": 88420,
+        "fileSize": "3.5 MB",
+        "dimensionsW_D_H_m": [0.83, 2.04, 1.26],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Parked close bike first; no new riding system during audit",
+      "requiredWork": [
+        "Check fork axis/swingarm/side stand and wheel nodes; needs rider poses, collision and LODs for driving"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "ambulance",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Ambulance",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/emergency-vehicles",
+      "downloadUrl": "https://vinish-models.pages.dev/emergency/ambulance.glb",
+      "advertised": {
+        "triangles": 112819,
+        "fileSize": "4.6 MB",
+        "dimensionsW_D_H_m": [2.8, 6.49, 3.14],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later public-service close vehicle",
+      "requiredWork": [
+        "Check rear Door/Cot nodes, warning materials, cab entry and emergency-route fit; not ordinary dense fleet"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "box-truck",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Box Truck",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/trucks",
+      "downloadUrl": "https://vinish-models.pages.dev/trucks/box-truck.glb",
+      "advertised": {
+        "triangles": 99670,
+        "fileSize": "4.1 MB",
+        "dimensionsW_D_H_m": [2.8, 6.65, 3.31],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later service/loading-bay vehicle",
+      "requiredWork": [
+        "Check roller door/tail lift and per-axle wheel nodes; calibrate turning/collision and traffic LODs"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "traffic-sedan",
+      "category": "vehicles",
+      "priority": "P3",
+      "originalName": "Sedan 01",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/low-poly-cars",
+      "downloadUrl": "https://models.vinish.dev/low-poly-cars/sedan-01.glb",
+      "advertised": {
+        "triangles": 2565,
+        "fileSize": "99 KB",
+        "dimensionsW_D_H_m": null,
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Distant-only traffic reserve; stylization may fail visual direction",
+      "requiredWork": [
+        "Flat-shaded/no textures; advertised separate wheels, no full interior established",
+        "Not acceptable as premium/player car; review LOD transition before any use"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "coffee-kiosk",
+      "category": "street-infrastructure",
+      "priority": "P1",
+      "originalName": "Coffee Kiosk",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/kiosks-and-newsstands",
+      "downloadUrl": null,
+      "advertised": {
+        "triangles": 4002,
+        "fileSize": "204 KB",
+        "dimensionsW_D_H_m": [2.1, 2.25, 2.62],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Small street pilot: one commercial frontage destination",
+      "requiredWork": [
+        "Use page viewer Download; binary link not yet established",
+        "Keep customer queue/counter facing pavement and preserve clear through-route",
+        "Verify stocked interior quality/materials; vendor behaviour is not supplied"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "bus-stop",
+      "category": "street-infrastructure",
+      "priority": "P1",
+      "originalName": "Bus Stop",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/street-props",
+      "downloadUrl": "https://models.vinish.dev/street/bus-stop.glb",
+      "advertised": {
+        "triangles": 2021,
+        "fileSize": "207 KB",
+        "dimensionsW_D_H_m": [3.76, 1.95, 2.62],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Small street pilot: replace one weak existing shelter, no new transit system",
+      "requiredWork": [
+        "Fit curb/crossing/driveway clearance and preserve road layout",
+        "Calibrate visible bench seat anchors/occupancy; no invisible seat reservations"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "sidewalk-sign",
+      "category": "street-infrastructure",
+      "priority": "P1",
+      "originalName": "Sidewalk Sign",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/cafe",
+      "downloadUrl": "https://vinish-models.pages.dev/cafe/sidewalk-sign.glb",
+      "advertised": {
+        "triangles": 700,
+        "fileSize": "182 KB",
+        "dimensionsW_D_H_m": [0.6, 0.48, 0.93],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Small street pilot: readable commercial frontage",
+      "requiredWork": [
+        "Replace menu with original CodeVerse content if needed; preserve attribution/change notice",
+        "Maintain pedestrian clearance and a small correct collision footprint"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "parking-meter",
+      "category": "street-infrastructure",
+      "priority": "P1",
+      "originalName": "Parking Meter",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/street-props",
+      "downloadUrl": "https://models.vinish.dev/street/parking-meter.glb",
+      "advertised": {
+        "triangles": 635,
+        "fileSize": "55 KB",
+        "dimensionsW_D_H_m": [0.28, 0.28, 1.54],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Small street pilot: parking edge detail",
+      "requiredWork": [
+        "Pair with real existing parking bays, not driveways or entry/exit positions",
+        "Instance repeated static geometry/materials within district ownership"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "litter-bin",
+      "category": "street-infrastructure",
+      "priority": "P1",
+      "originalName": "Litter Bin",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/street-props",
+      "downloadUrl": "https://models.vinish.dev/street/litter-bin.glb",
+      "advertised": {
+        "triangles": 3716,
+        "fileSize": "106 KB",
+        "dimensionsW_D_H_m": [0.6, 0.6, 1.01],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Small street pilot: restrained utility detail",
+      "requiredWork": [
+        "Place at shelter/business edge, not randomly scattered",
+        "Verify material/draw-call cost and simple collision"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "oak-tree",
+      "category": "vegetation",
+      "priority": "P1",
+      "originalName": "Oak Tree",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/trees",
+      "downloadUrl": "https://models.vinish.dev/trees/oak-tree.glb",
+      "advertised": {
+        "triangles": 13064,
+        "fileSize": "702 KB",
+        "dimensionsW_D_H_m": [12.79, 11.48, 11.91],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Park/civic green candidate: broad crown unsuitable for every narrow sidewalk",
+      "requiredWork": [
+        "No authored LODs or animation: make far LODs without degrading near tree",
+        "Alpha-mask card shadows/overdraw need actual renderer/device tests",
+        "Use trunk collision only, root-clear path spacing, bounded streamed instances",
+        "Mirror notice matches primary page and embedded title/author/licence; current primary-file byte identity is unverified"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": true,
+        "copyright": "\"Oak Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0"
+      },
+      "verification": "file-inspected",
+      "measured": {
+        "bytes": 718888,
+        "sha256": "bb1280e5d6fcbb8f77cb9ca437c4b5ca1443b39395129e3b41255eea34952adc",
+        "triangles": 13064,
+        "meshCount": 2,
+        "primitiveCount": 2,
+        "materialCount": 2,
+        "textureImages": [
+          {
+            "name": "oakBark",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 30132,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "oakBark_normal",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 69497,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "oakLeaf",
+            "mimeType": "image/png",
+            "uri": null,
+            "embeddedBytes": 36818,
+            "dimensions": [512, 512]
+          }
+        ],
+        "nodeHierarchy": [
+          {
+            "name": "OakTree",
+            "parent": null,
+            "mesh": null,
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          {
+            "name": "Trunk",
+            "parent": "OakTree",
+            "mesh": "Trunk",
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          {
+            "name": "Leaves",
+            "parent": "OakTree",
+            "mesh": "Leaves",
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        ],
+        "dimensionsXYZ_m": [
+          12.78919506072998, 11.91443157196045, 11.478570461273193
+        ],
+        "bounds": {
+          "min": [-6.108252048492432, 0, -5.035170078277588],
+          "max": [6.680943012237549, 11.91443157196045, 6.4434003829956055]
+        },
+        "animations": [],
+        "skins": 0,
+        "requiredExtensions": [],
+        "externalResources": [],
+        "lodEvidence": {
+          "extension": false,
+          "namedNodes": []
+        },
+        "validation": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "hasDefaultScene": false,
+        "sceneCount": 1,
+        "rendererCompatibility": {
+          "webgl2": {
+            "scope": "Existing CodeVerse WebGL2 scene; software Chromium; isolated sample load, one frame, disposal; not visual/performance/gameplay acceptance",
+            "geometryMeshes": 2,
+            "texturesReady": true,
+            "retainedOwnedResourcesAfterDisposal": {
+              "meshes": 0,
+              "materials": 0,
+              "textures": 0,
+              "geometries": 0,
+              "transformNodes": 0
+            },
+            "pageErrors": []
+          },
+          "webgpu": "not tested"
+        },
+        "visualQuality": "not evaluated in game"
+      },
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay",
+      "acquisition": {
+        "repository": "Iruwae/best-flight-game-entry-r5",
+        "commit": "74f65496065eaf91fa3eba2dfd2a2fd9030cb5f5",
+        "path": "game/assets/trees-vinish/oak-tree.glb",
+        "gitBlob": "791c1d74c46b2e0b6dec394e4405dafdbd1e5529",
+        "type": "credited third-party redistribution, not publisher repository",
+        "readmeUrl": "https://github.com/Iruwae/best-flight-game-entry-r5/blob/74f65496065eaf91fa3eba2dfd2a2fd9030cb5f5/README.md",
+        "modificationsByCodeverse": "none; inspection only",
+        "mirrorModifications": "not independently established",
+        "credit": "\"Oak Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0"
+      }
+    },
+    {
+      "id": "birch-tree",
+      "category": "vegetation",
+      "priority": "P1",
+      "originalName": "Birch Tree",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/trees",
+      "downloadUrl": "https://models.vinish.dev/trees/birch-tree.glb",
+      "advertised": {
+        "triangles": 9052,
+        "fileSize": "664 KB",
+        "dimensionsW_D_H_m": [7.59, 8.96, 14.5],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Residential/park species variation; district climate/art-direction check still needed",
+      "requiredWork": [
+        "No authored LODs or animation: make far LODs without degrading near tree",
+        "Alpha-mask card shadows/overdraw need actual renderer/device tests",
+        "Use trunk collision only, root-clear path spacing, bounded streamed instances",
+        "Mirror notice matches primary page and embedded title/author/licence; current primary-file byte identity is unverified"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": true,
+        "copyright": "\"Birch Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0"
+      },
+      "verification": "file-inspected",
+      "measured": {
+        "bytes": 679740,
+        "sha256": "ba0ffad2ec4dd56f657a8302f47c274fde675f0695d6f5ca61f1374fc564a1ce",
+        "triangles": 9052,
+        "meshCount": 2,
+        "primitiveCount": 3,
+        "materialCount": 3,
+        "textureImages": [
+          {
+            "name": "birchBark",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 39970,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "birchBark_normal",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 58172,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "twigBark",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 25001,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "twigBark_normal",
+            "mimeType": "image/jpeg",
+            "uri": null,
+            "embeddedBytes": 48881,
+            "dimensions": [512, 512]
+          },
+          {
+            "name": "birchLeaf",
+            "mimeType": "image/png",
+            "uri": null,
+            "embeddedBytes": 33567,
+            "dimensions": [512, 512]
+          }
+        ],
+        "nodeHierarchy": [
+          {
+            "name": "BirchTree",
+            "parent": null,
+            "mesh": null,
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          {
+            "name": "Trunk",
+            "parent": "BirchTree",
+            "mesh": "Trunk",
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          },
+          {
+            "name": "Leaves",
+            "parent": "BirchTree",
+            "mesh": "Leaves",
+            "translation": [0, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        ],
+        "dimensionsXYZ_m": [
+          7.595300197601318, 14.499855041503906, 8.958908081054688
+        ],
+        "bounds": {
+          "min": [-3.652729034423828, 0, -4.583873748779297],
+          "max": [3.9425711631774902, 14.499855041503906, 4.375034332275391]
+        },
+        "animations": [],
+        "skins": 0,
+        "requiredExtensions": [],
+        "externalResources": [],
+        "lodEvidence": {
+          "extension": false,
+          "namedNodes": []
+        },
+        "validation": {
+          "errors": 0,
+          "warnings": 0
+        },
+        "hasDefaultScene": false,
+        "sceneCount": 1,
+        "rendererCompatibility": {
+          "webgl2": {
+            "scope": "Existing CodeVerse WebGL2 scene; software Chromium; isolated sample load, one frame, disposal; not visual/performance/gameplay acceptance",
+            "geometryMeshes": 3,
+            "texturesReady": true,
+            "retainedOwnedResourcesAfterDisposal": {
+              "meshes": 0,
+              "materials": 0,
+              "textures": 0,
+              "geometries": 0,
+              "transformNodes": 0
+            },
+            "pageErrors": []
+          },
+          "webgpu": "not tested"
+        },
+        "visualQuality": "not evaluated in game"
+      },
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay",
+      "acquisition": {
+        "repository": "Iruwae/best-flight-game-entry-r5",
+        "commit": "74f65496065eaf91fa3eba2dfd2a2fd9030cb5f5",
+        "path": "game/assets/trees-vinish/birch-tree.glb",
+        "gitBlob": "f6eaaeef6e3edc6508d2c95d163f096da763c2b4",
+        "type": "credited third-party redistribution, not publisher repository",
+        "readmeUrl": "https://github.com/Iruwae/best-flight-game-entry-r5/blob/74f65496065eaf91fa3eba2dfd2a2fd9030cb5f5/README.md",
+        "modificationsByCodeverse": "none; inspection only",
+        "mirrorModifications": "not independently established",
+        "credit": "\"Birch Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0"
+      }
+    },
+    {
+      "id": "woman-in-denim-jacket",
+      "category": "population",
+      "priority": "P2",
+      "originalName": "Woman in Denim Jacket",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/casual-people",
+      "downloadUrl": "https://vinish-models.pages.dev/casual-people/woman-in-denim-jacket.glb",
+      "advertised": {
+        "triangles": 14256,
+        "fileSize": "875 KB",
+        "dimensionsW_D_H_m": [1.21, 0.32, 1.69],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Pedestrian candidate with a genuinely different outfit silhouette",
+      "requiredWork": [
+        "17-bone rig and Idle/Walk/Run are publisher claims only",
+        "Inspect faces, skinning, foot contact, hand-held prop ownership and animation naturalness",
+        "Not a drop-in Rocketbox replacement: map skeleton and author/retarget sitting, working, driving, entry/exit as needed",
+        "District/time/activity admission under existing population budgets; no mass spawns"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "older-man-in-cardigan",
+      "category": "population",
+      "priority": "P2",
+      "originalName": "Older Man in Cardigan",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/casual-people",
+      "downloadUrl": "https://vinish-models.pages.dev/casual-people/older-man-in-cardigan.glb",
+      "advertised": {
+        "triangles": 14880,
+        "fileSize": "1000 KB",
+        "dimensionsW_D_H_m": [1.29, 0.33, 1.74],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Age/clothing variation, not a recoloured existing pedestrian",
+      "requiredWork": [
+        "17-bone rig and Idle/Walk/Run are publisher claims only",
+        "Inspect faces, skinning, foot contact, hand-held prop ownership and animation naturalness",
+        "Not a drop-in Rocketbox replacement: map skeleton and author/retarget sitting, working, driving, entry/exit as needed",
+        "District/time/activity admission under existing population budgets; no mass spawns"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "mechanic",
+      "category": "population",
+      "priority": "P2",
+      "originalName": "Mechanic",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/workers-and-jobs",
+      "downloadUrl": "https://vinish-models.pages.dev/workers-and-jobs/mechanic.glb",
+      "advertised": {
+        "triangles": 15500,
+        "fileSize": "1.1 MB",
+        "dimensionsW_D_H_m": [1.3, 0.36, 1.71],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Female service worker candidate for existing works frontage",
+      "requiredWork": [
+        "17-bone rig and Idle/Walk/Run are publisher claims only",
+        "Inspect faces, skinning, foot contact, hand-held prop ownership and animation naturalness",
+        "Not a drop-in Rocketbox replacement: map skeleton and author/retarget sitting, working, driving, entry/exit as needed",
+        "District/time/activity admission under existing population budgets; no mass spawns"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "waiter",
+      "category": "population",
+      "priority": "P2",
+      "originalName": "Waiter",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/workers-and-jobs",
+      "downloadUrl": "https://vinish-models.pages.dev/workers-and-jobs/waiter.glb",
+      "advertised": {
+        "triangles": 14900,
+        "fileSize": "955 KB",
+        "dimensionsW_D_H_m": [1.33, 0.32, 1.79],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Service staff candidate for one cafe destination",
+      "requiredWork": [
+        "17-bone rig and Idle/Walk/Run are publisher claims only",
+        "Inspect faces, skinning, foot contact, hand-held prop ownership and animation naturalness",
+        "Not a drop-in Rocketbox replacement: map skeleton and author/retarget sitting, working, driving, entry/exit as needed",
+        "District/time/activity admission under existing population budgets; no mass spawns"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "mannequin-man",
+      "category": "population",
+      "priority": "P2",
+      "originalName": "Mannequin Man",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/character-animations",
+      "downloadUrl": "https://models.vinish.dev/animations/mannequin-man.glb",
+      "advertised": {
+        "triangles": 41068,
+        "fileSize": "3.2 MB",
+        "dimensionsW_D_H_m": null,
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Animation source candidate only; not a finished pedestrian",
+      "requiredWork": [
+        "65 Mixamo-named bones / 36 original procedural clips advertised; not the 17-bone casual skeleton",
+        "Inspect and retarget selected Look Around, Talking On Phone, Wave, Sitting Idle and Pick Up clips to actual game rigs",
+        "No guarantee of realistic foot planting or hand contact from page claims",
+        "Do not replace current animations or add combat/fitness systems during audit"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "walk-up-apartments",
+      "category": "architecture",
+      "priority": "P3",
+      "originalName": "Walk-Up Apartments",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/apartment-buildings",
+      "downloadUrl": "https://vinish-models.pages.dev/apartment-buildings/walk-up-apartments.glb",
+      "advertised": {
+        "triangles": 5361,
+        "fileSize": "328 KB",
+        "dimensionsW_D_H_m": [32, 24, 14.1],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later residential infill facade candidate",
+      "requiredWork": [
+        "Exterior only, painted windows: not premium near entrance or enterable apartment",
+        "Strip supplied plot props and check parcel fit, actual detail and collision; no road changes"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "concrete-fin-office",
+      "category": "architecture",
+      "priority": "P3",
+      "originalName": "Concrete Fin Office",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/office-buildings",
+      "downloadUrl": "https://vinish-models.pages.dev/office-buildings/concrete-fin-office.glb",
+      "advertised": {
+        "triangles": 10086,
+        "fileSize": "547 KB",
+        "dimensionsW_D_H_m": [44, 35, 33.75],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later business-district facade candidate",
+      "requiredWork": [
+        "Remove supplied plot clutter; preserve current street/parcel/streaming contracts",
+        "No verified usable interior; check near-level detail before replacing authored buildings"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "brick-wall-shopfront",
+      "category": "architecture",
+      "priority": "P3",
+      "originalName": "Brick Wall Shopfront",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/modular-wall-kit",
+      "downloadUrl": null,
+      "advertised": {
+        "triangles": 2807,
+        "fileSize": "188 KB",
+        "dimensionsW_D_H_m": [4.08, 1.74, 3.2],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Modular frontage/selected interior shell candidate",
+      "requiredWork": [
+        "Use viewer Download; direct binary URL not established",
+        "4m grid and 3.2m floor differ from current frontage pitch/heights; adapt seams/openings deliberately",
+        "Check real openings, glass, door articulation, inside faces and collision rather than block door aperture"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "bookshop",
+      "category": "architecture",
+      "priority": "P3",
+      "originalName": "Bookshop",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/shops",
+      "downloadUrl": null,
+      "advertised": {
+        "triangles": 10077,
+        "fileSize": "1.0 MB",
+        "dimensionsW_D_H_m": [5.66, 9.42, 9.08],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later varied shopping frontage",
+      "requiredWork": [
+        "Closed shell with shallow window display, NOT an enterable shop",
+        "Preserve own signage and fit surrounding heights/apron, collision and streaming ownership"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "cafe-parasol-set",
+      "category": "interiors",
+      "priority": "P3",
+      "originalName": "Cafe Parasol Set",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/cafe",
+      "downloadUrl": "https://vinish-models.pages.dev/cafe/cafe-parasol-set.glb",
+      "advertised": {
+        "triangles": 6068,
+        "fileSize": "474 KB",
+        "dimensionsW_D_H_m": [2.31, 2.31, 2.45],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later single cafe terrace seating pilot",
+      "requiredWork": [
+        "Separate seat anchors for Chair_1/Chair_2, aligned sit/stand and visible occupancy ownership",
+        "Clear parasol/pedestrian route; shared geometry/material reuse only where safe"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "cake-display-case",
+      "category": "interiors",
+      "priority": "P3",
+      "originalName": "Cake Display Case",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/cafe",
+      "downloadUrl": "https://vinish-models.pages.dev/cafe/cake-display-case.glb",
+      "advertised": {
+        "triangles": 12680,
+        "fileSize": "384 KB",
+        "dimensionsW_D_H_m": [1.0, 0.7, 1.38],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later single bakery/cafe interior counter display",
+      "requiredWork": [
+        "Check glass sorting/transmission and close baked goods detail on both backends",
+        "Interior requires a real room shell, thresholds, lighting and streaming bounds; display prop alone is not an interior"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "pack licence section read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "site-fence",
+      "category": "service-and-atmosphere",
+      "priority": "P3",
+      "originalName": "Site Fence Panel",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/construction",
+      "downloadUrl": "https://models.vinish.dev/construction/site-fence.glb",
+      "advertised": {
+        "triangles": 876,
+        "fileSize": "63 KB",
+        "dimensionsW_D_H_m": [4.17, 0.22, 2.1],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later single maintenance work area at existing works parcel",
+      "requiredWork": [
+        "Check alpha/culling and panel joins; keep pedestrian routes and emergency access open"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    },
+    {
+      "id": "forklift",
+      "category": "service-and-atmosphere",
+      "priority": "P3",
+      "originalName": "Forklift",
+      "author": "vinish.dev",
+      "sourcePage": "https://vinish.dev/free-3d-models/construction",
+      "downloadUrl": "https://models.vinish.dev/construction/forklift.glb",
+      "advertised": {
+        "triangles": 8730,
+        "fileSize": "248 KB",
+        "dimensionsW_D_H_m": [1.12, 3.29, 2.45],
+        "evidence": "publisher page, not locally measured"
+      },
+      "intendedUse": "Later service-yard atmosphere, not a new driving feature",
+      "requiredWork": [
+        "Advertised Lift clip and rear hub steering; inspect actual nodes/animation and rig bounds",
+        "Use only at a plausible loading/maintenance location"
+      ],
+      "licence": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "category-index grant only; pack-specific terms still to read",
+        "fileNoticeVerified": false
+      },
+      "verification": "page-reviewed",
+      "measured": null,
+      "runtimeImported": false,
+      "visualAcceptance": "pending owner gameplay"
+    }
+  ],
+  "pilotLocations": [
+    {
+      "parcelId": "Linden Local Shops",
+      "stage": "street pilot after verification",
+      "composition": "One coffee-kiosk/sign/bin group on an appropriate frontage apron, keeping a continuous accessible pavement; do not cover existing doors, driveway cuts, bench focus or parked-car exits",
+      "status": "proposal, not placed; exact footprint/reachability check required"
+    },
+    {
+      "parcelId": "Linden Bakery Row",
+      "stage": "first interior study only after earlier quality gates",
+      "composition": "One existing ground-floor shop bay with actual room/threshold, modest cafe furnishings and one staff destination, not an entire new building or city-wide interior system",
+      "status": "proposal, not implemented"
+    }
+  ],
+  "acquisition": {
+    "primaryFileHosts": ["models.vinish.dev", "vinish-models.pages.dev"],
+    "directWorkspaceAccess": "Not available under current outbound host policy; earlier primary GLB TLS failure and text fetch returning empty are not inspections",
+    "permittedAlternative": "Use already-published, credited GitHub redistributions only with explicit primary licence and embedded attribution cross-check; never use GitHub as a fetch proxy",
+    "checks": [
+      "Pinned credited tree redistribution contains two usable inspection samples with embedded CC BY notices and matching publisher triangle counts",
+      "nmcosta5/cargame HEAD tree has no committed GLB/glTF; not a vehicle-download route",
+      "BigOleHealz/crowd-sourced-game tree did not provide the selected four pilot files",
+      "Connected Drive exact Vinish/pilot filename search returned no files, not a claim that Drive is empty"
+    ],
+    "userTransferFallback": {
+      "method": "Download originals with a normal browser and attach one ZIP here, preserving any CREDITS.txt. No public upload or credentials needed. Inspection copies go only under .cache/library-audit/.",
+      "vehicleFiles": [
+        "hot-hatchback.glb",
+        "luxury-limousine.glb",
+        "luxury-suv.glb",
+        "mid-engine-supercar.glb"
+      ],
+      "smallStreetFiles": [
+        "coffee-kiosk.glb",
+        "bus-stop.glb",
+        "parking-meter.glb"
+      ],
+      "note": "Only transfer this selected batch, not the whole library. Screenshot references are not model files."
+    }
+  },
+  "nonGoals": [
+    "no runtime imports during this audit",
+    "no road expansion, missions, separate demo, engine replacement or premature interior framework",
+    "no screenshot/report bundles or hundreds of NPC spawns",
+    "no claim that advertised game ready equals visual/gameplay approval"
+  ]
+}
