@@ -24,7 +24,15 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        suite: [foundation, playable, livingCity, cityExpansion]
+        suite:
+          [
+            foundation,
+            playable,
+            livingCity,
+            cityExpansion,
+            rendererRecovery,
+            stability,
+          ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

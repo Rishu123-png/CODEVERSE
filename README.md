@@ -2,7 +2,7 @@
 
 A PC-first, playable browser city built with React, TypeScript and Babylon.js. Continue exploring the original Central Plaza, connected districts, market arcades, gardens, the Linden neighbourhood and Northgate centre. The connected world now spans 828 × 800 metres, with 72 additional developed street blocks and six new public gardens. Local assets include eight resident appearances plus the retained player and three vehicle models. No backend, account, credentials or external asset CDN is required.
 
-**PR2 is in progress.** The [original CodeVerse reference](docs/reference/README.md) remains the visual benchmark. City/character/vehicle fidelity is not accepted as reference quality. **Camera/building-edge shaking and occupied-player visibility remain owner-review acceptance issues**—automated checks do not close them. The owner handles gameplay recording/review; this repository does not store capture galleries or per-update reports.
+**PR2 is merged as the city checkpoint.** The next increment is focused on stability/resource ownership, not more geography. The [original CodeVerse reference](docs/reference/README.md) remains the visual benchmark. City/character/vehicle fidelity is not accepted as reference quality. **Camera/building-edge shaking and occupied-player visibility remain owner-review acceptance issues**—automated checks do not close them. The owner handles gameplay recording/review; this repository does not store capture galleries or per-update reports.
 
 ## Run
 
@@ -71,7 +71,7 @@ npx playwright install --with-deps chromium  # once, on a development machine
 npm run test:e2e        # separate browser/controller tests
 ```
 
-Browser tests use a text reporter and do not capture screenshots/traces by default. Temporary test output belongs in ignored `test-results/`. `CAPTURE_DEBUG=1` opts into temporary local screenshots; `PLAYWRIGHT_SOFTWARE_RENDERING=1` enables slow software smoke tests, not performance benchmarks. An existing Chromium may be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+Browser tests use a text reporter and do not capture screenshots/traces by default. `tests/stability.spec.ts` exercises three continuous loaded-controller return trips plus boundary impact/reverse/exit recovery; it accelerates simulation with sparse rendering and is **not** native-time/FPS/visual acceptance. `tests/rendererRecovery.spec.ts` tests unsupported-WebGPU fallback and a transient district HTTP 503 retry, not successful hardware WebGPU operation. Keep the separate native-input `playable` regression alongside these checks. Temporary test output belongs in ignored `test-results/`. `CAPTURE_DEBUG=1` opts into temporary local screenshots; `PLAYWRIGHT_SOFTWARE_RENDERING=1` enables slow software smoke tests, not performance benchmarks. An existing Chromium may be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 ## Repository
 

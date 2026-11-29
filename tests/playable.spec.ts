@@ -6,8 +6,13 @@ test('in-world opening, native walking, vehicle cameras and menu pause', async (
   test.setTimeout(
     process.env.PLAYWRIGHT_SOFTWARE_RENDERING === '1' ? 900_000 : 240_000,
   );
-  page.setDefaultTimeout(180_000);
-  await page.setViewportSize({ width: 384, height: 288 });
+  const software = process.env.PLAYWRIGHT_SOFTWARE_RENDERING === '1';
+  page.setDefaultTimeout(software ? 300_000 : 180_000);
+  // Preserve native controller/animation timing; reduce raster work only for
+  // software CI. Hardware camera checks retain their existing viewport.
+  await page.setViewportSize(
+    software ? { width: 192, height: 144 } : { width: 384, height: 288 },
+  );
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('requestfailed', (r) => errors.push(r.url()));

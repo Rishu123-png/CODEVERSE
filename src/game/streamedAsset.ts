@@ -25,14 +25,32 @@ export async function loadStreamedAsset(
   scene: B.Scene,
   signal: AbortSignal,
 ) {
-  if (!url.endsWith('.gz')) return B.LoadAssetContainerAsync(url, scene);
+  if (signal.aborted || scene.isDisposed)
+    throw new DOMException('Cancelled', 'AbortError');
+  const finish = async (
+    pending: ReturnType<typeof B.LoadAssetContainerAsync>,
+  ) => {
+    const container = await pending;
+    // Parsing/GPU uploads cannot be fetch-aborted. Own late completions even
+    // after cancellation, rather than returning objects into a retired scene.
+    if (signal.aborted || scene.isDisposed) {
+      container.dispose();
+      throw new DOMException('Cancelled', 'AbortError');
+    }
+    return container;
+  };
+  if (!url.endsWith('.gz'))
+    return finish(B.LoadAssetContainerAsync(url, scene));
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`District ${response.status}: ${url}`);
   const bytes = await decodeDistrictBytes(await response.arrayBuffer());
-  if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-  return B.LoadAssetContainerAsync(bytes, scene, {
-    rootUrl: url.slice(0, url.lastIndexOf('/') + 1),
-    pluginExtension: '.glb',
-    name: url.split('/').at(-1)!.slice(0, -3),
-  });
+  if (signal.aborted || scene.isDisposed)
+    throw new DOMException('Cancelled', 'AbortError');
+  return finish(
+    B.LoadAssetContainerAsync(bytes, scene, {
+      rootUrl: url.slice(0, url.lastIndexOf('/') + 1),
+      pluginExtension: '.glb',
+      name: url.split('/').at(-1)!.slice(0, -3),
+    }),
+  );
 }

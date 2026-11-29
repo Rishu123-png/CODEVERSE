@@ -2,11 +2,11 @@ import { loadStreamedAsset } from './streamedAsset';
 import { MeshoptCompression } from '@babylonjs/core/Meshes/Compression/meshoptCompression';
 import * as B from './babylon';
 import { CityTexturePool } from './cityTextures';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 // The resident core is compressed too; configure before any asset loading.
 MeshoptCompression.Configuration = {
   decoder: { url: '/assets/decoders/meshopt_decoder.js' },
 };
-import type { AssetContainer } from '@babylonjs/core/assetContainer';
 export interface ChunkBounds {
   minX: number;
   maxX: number;
@@ -35,102 +35,126 @@ export function streamingFocus(p: { x: number; z: number }) {
 export function chunkWanted(distance: number, resident: boolean) {
   return distance < (resident ? 205 : 135);
 }
-/** Serialized async district loading, hysteretic eviction, shared-data collision
- * remains resident. Derived facade LODs are distant-only, replaced by authored detail.
- * No placeholder can be mistaken for a near building after a successful load.
- */
+/** Serialized loading, unload-before-load peak-memory bounds, hysteretic eviction.
+ * Detail and facade failures are independent. Near resolution is not reduced;
+ * recoverable failures keep a working facade until detail can load. */
 export async function createWorldStreaming(
   scene: B.Scene,
   signal: AbortSignal,
   add: (c: AssetContainer) => void,
   remove: (c: AssetContainer) => void,
 ) {
-  const response = await fetch('/assets/city/world-manifest.json', { signal });
-  if (!response.ok) throw new Error('World manifest unavailable');
-  const chunks = (await response.json()) as WorldChunk[];
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.addEventListener('abort', cancel, { once: true });
+  if (signal.aborted) cancel();
+  let chunks: WorldChunk[];
+  try {
+    const response = await fetch('/assets/city/world-manifest.json', {
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('World manifest unavailable');
+    chunks = (await response.json()) as WorldChunk[];
+  } catch (error) {
+    signal.removeEventListener('abort', cancel);
+    throw error;
+  }
   const texturePool = new CityTexturePool(scene);
-  const resident = new Map<string, AssetContainer>(),
-    failed = new Set<string>();
+  const resident = new Map<string, AssetContainer>();
+  const proxies = new Map<string, AssetContainer>();
+  const failures = new Map<string, { attempts: number; retryAt: number }>();
   let busy = false,
     disposed = false;
-  // Real facade-bearing LODs derived offline from each authored district. These
-  // replace the rejected blank box placeholders; detailed rooms stream near.
-  const proxies = new Map<string, AssetContainer>();
-  const loadLOD = async (c: WorldChunk) => {
-    const lod = await loadStreamedAsset(c.lodUrl, scene, signal);
-    if (disposed || signal.aborted) {
-      lod.dispose();
-      for (const p of proxies.values()) p.dispose();
-      throw new DOMException('Cancelled', 'AbortError');
-    }
-    texturePool.adopt(lod);
-    lod.addAllToScene();
-    for (const m of lod.meshes) {
-      m.isPickable = false;
-      m.receiveShadows = true;
-      m.freezeWorldMatrix();
-    }
-    proxies.set(c.id, lod);
+  const cancelled = () =>
+    disposed || controller.signal.aborted || scene.isDisposed;
+  const canTry = (key: string) => {
+    const f = failures.get(key);
+    return !f || (f.attempts < 4 && performance.now() >= f.retryAt);
   };
-  for (const c of chunks)
-    if (chunkDistance({ x: 0, z: 18 }, c.bounds) < 300) await loadLOD(c);
-  const showLOD = (id: string, visible: boolean) =>
-    proxies.get(id)?.meshes.forEach((m) => m.setEnabled(visible));
+  const load = async (c: WorldChunk, detail: boolean) => {
+    const key = `${c.id}:${detail ? 'detail' : 'lod'}`;
+    if (!canTry(key) || cancelled()) return;
+    let loaded: AssetContainer | undefined;
+    try {
+      loaded = await loadStreamedAsset(
+        detail ? c.url : c.lodUrl,
+        scene,
+        controller.signal,
+      );
+      if (cancelled()) {
+        loaded.dispose();
+        return;
+      }
+      texturePool.adopt(loaded);
+      loaded.addAllToScene();
+      if (detail) {
+        add(loaded);
+        resident.set(c.id, loaded);
+        // Detail supersedes the fallback; a past facade failure is no longer
+        // a failed district. A later eviction gets a fresh facade retry budget.
+        failures.delete(`${c.id}:lod`);
+      } else {
+        for (const m of loaded.meshes) {
+          m.isPickable = false;
+          m.receiveShadows = true;
+          m.freezeWorldMatrix();
+        }
+        proxies.set(c.id, loaded);
+      }
+      failures.delete(key);
+    } catch (error) {
+      if (loaded) {
+        if (detail) remove(loaded);
+        loaded.dispose();
+      }
+      if (cancelled()) return;
+      // Three automatic retries, exponential backoff, no per-frame request storm.
+      const attempts = (failures.get(key)?.attempts ?? 0) + 1;
+      failures.set(key, {
+        attempts,
+        retryAt:
+          performance.now() + Math.min(30_000, 1000 * 2 ** (attempts - 1)),
+      });
+      console.error('District load failed', key, error);
+      window.dispatchEvent(
+        new CustomEvent('codeverse:stream-error', { detail: key }),
+      );
+    }
+  };
   const update = async (p: { x: number; z: number }) => {
-    if (disposed || signal.aborted || busy) return;
+    if (cancelled() || busy) return;
     busy = true;
     try {
-      for (const c of [...chunks].sort(
-        (a, b) => chunkDistance(p, a.bounds) - chunkDistance(p, b.bounds),
-      )) {
-        const container = resident.get(c.id),
-          distance = chunkDistance(p, c.bounds);
-        if (!proxies.has(c.id) && distance < 300 && !failed.has(c.id)) {
-          try {
-            await loadLOD(c);
-          } catch (error) {
-            if (disposed || signal.aborted) return;
-            failed.add(c.id);
-            console.error('District LOD failed', c.id, error);
-            window.dispatchEvent(
-              new CustomEvent('codeverse:stream-error', { detail: c.id }),
-            );
-          }
-        }
-        if (disposed || signal.aborted) return;
-        if (proxies.has(c.id) && distance > 370 && !container) {
-          proxies.get(c.id)!.dispose();
-          proxies.delete(c.id);
-        }
+      // Retire the old neighbourhood BEFORE loading the new one, rather than
+      // briefly retaining two complete neighbourhoods after a long movement.
+      for (const c of chunks) {
+        const distance = chunkDistance(p, c.bounds),
+          container = resident.get(c.id);
         if (container && !chunkWanted(distance, true)) {
           remove(container);
           container.dispose();
           resident.delete(c.id);
-          showLOD(c.id, true);
-        } else if (
-          !container &&
-          !failed.has(c.id) &&
-          chunkWanted(distance, false)
-        ) {
-          try {
-            const loaded = await loadStreamedAsset(c.url, scene, signal);
-            if (disposed || signal.aborted) {
-              loaded.dispose();
-              return;
-            }
-            texturePool.adopt(loaded);
-            loaded.addAllToScene();
-            add(loaded);
-            resident.set(c.id, loaded);
-            showLOD(c.id, false);
-          } catch (error) {
-            failed.add(c.id);
-            console.error('District load failed', c.id, error);
-            window.dispatchEvent(
-              new CustomEvent('codeverse:stream-error', { detail: c.id }),
-            );
-          }
         }
+        if (proxies.has(c.id) && distance > 370) {
+          proxies.get(c.id)!.dispose();
+          proxies.delete(c.id);
+        }
+      }
+      for (const c of [...chunks].sort(
+        (a, b) => chunkDistance(p, a.bounds) - chunkDistance(p, b.bounds),
+      )) {
+        if (cancelled()) return;
+        const distance = chunkDistance(p, c.bounds);
+        if (!resident.has(c.id) && chunkWanted(distance, false))
+          await load(c, true);
+        if (cancelled()) return;
+        // Do not eagerly load an invisible facade underneath near detail.
+        // A failed near load must not blacklist an otherwise working facade.
+        if (!resident.has(c.id) && distance < 300 && !proxies.has(c.id))
+          await load(c, false);
+        proxies
+          .get(c.id)
+          ?.meshes.forEach((m) => m.setEnabled(!resident.has(c.id)));
       }
     } finally {
       busy = false;
@@ -144,6 +168,26 @@ export async function createWorldStreaming(
     });
     return active;
   };
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    cancel();
+    signal.removeEventListener('abort', cancel);
+    signal.removeEventListener('abort', dispose);
+    scene.onDisposeObservable.remove(disposeObserver);
+    for (const c of resident.values()) {
+      remove(c);
+      c.dispose();
+    }
+    resident.clear();
+    for (const lod of proxies.values()) lod.dispose();
+    proxies.clear();
+    failures.clear();
+  };
+  const disposeObserver = scene.onDisposeObservable.addOnce(dispose);
+  signal.removeEventListener('abort', cancel);
+  signal.addEventListener('abort', dispose, { once: true });
+  if (signal.aborted || scene.isDisposed) dispose();
   return {
     prime: async (p: { x: number; z: number }) => {
       await active;
@@ -158,19 +202,16 @@ export async function createWorldStreaming(
       lodPackagedBytes: chunks.reduce((s, c) => s + c.lodBytes, 0),
       resident: [...resident.keys()],
       distant: [...proxies.keys()],
-      failed: [...failed],
+      failed: [
+        ...new Set(
+          [...failures.keys()].map((k) => k.slice(0, k.lastIndexOf(':'))),
+        ),
+      ],
+      failures: Object.fromEntries(failures),
       residentPackagedBytes: chunks
         .filter((c) => resident.has(c.id))
         .reduce((s, c) => s + c.bytes, 0),
     }),
-    dispose() {
-      disposed = true;
-      for (const c of resident.values()) {
-        remove(c);
-        c.dispose();
-      }
-      resident.clear();
-      for (const lod of proxies.values()) lod.dispose();
-    },
+    dispose,
   };
 }

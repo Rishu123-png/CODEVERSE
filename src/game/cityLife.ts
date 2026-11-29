@@ -46,7 +46,10 @@ export function instantiatePedestrianAsset(
     throw new Error('Pedestrian asset roots must be parentless before cloning');
   return asset.instantiateModelsToScene(
     (n) => `pedestrian-${index}-${n}`,
-    true,
+    // Immutable source outfits/textures are shared. Rigs and animation groups
+    // are still independent. PBR material cloning also clones texture wrappers,
+    // which otherwise accumulate each time a streamed resident is retired.
+    false,
     {
       doNotInstantiate: false,
     },
@@ -125,6 +128,12 @@ export async function createCityLife(
     casualResident,
     ...libraryResidents,
   ];
+  // Preserve the existing neutral body tint, once on the source rather than
+  // mutating each actor's material after admission. Outfits are immutable below.
+  for (const source of [hero, ...residentAssets])
+    for (const m of source.materials)
+      if (m instanceof B.PBRMaterial && m.name.includes('body'))
+        m.albedoColor = B.Color3.FromHexString('#ffffff');
   for (const m of [
     ...carAsset.materials,
     ...suvAsset.materials,
@@ -414,11 +423,6 @@ export async function createCityLife(
       m.isPickable = false;
       m.receiveShadows = true;
       shadow.addShadowCaster(m);
-      if (
-        m.material instanceof B.PBRMaterial &&
-        m.material.name.includes('body')
-      )
-        m.material.albedoColor = B.Color3.FromHexString('#ffffff');
     }
     for (const group of copy.animationGroups) {
       group.stop();
@@ -547,8 +551,10 @@ export async function createCityLife(
     const skeletons = new Set(a.root.getChildMeshes().map((m) => m.skeleton));
     for (const m of a.root.getChildMeshes()) {
       shadow.removeShadowCaster(m);
-      m.material?.dispose(false, false);
     }
+    // Only the phone casing is actor-owned; source outfit textures/materials
+    // must survive retirement of one independently skinned actor.
+    a.phone?.material?.dispose(false, false);
     a.root.dispose();
     for (const sk of skeletons) sk?.dispose();
   }
@@ -1326,6 +1332,13 @@ export async function createCityLife(
       };
     },
     dispose() {
+      // Retire borrowers before the containers that own their shared materials.
+      for (const a of actors) disposeActor(a);
+      for (const c of cars) {
+        c.root.dispose();
+        c.driver?.dispose();
+        c.driverClips?.forEach((g) => g.dispose());
+      }
       carAsset.dispose();
       suvAsset.dispose();
       hatchAsset.dispose();
@@ -1335,16 +1348,6 @@ export async function createCityLife(
       jacketResident.dispose();
       casualResident.dispose();
       libraryResidents.forEach((a) => a.dispose());
-      for (const c of cars) {
-        c.root.dispose();
-        c.driver?.dispose();
-        c.driverClips?.forEach((g) => g.dispose());
-      }
-      for (const a of actors) {
-        seatClaims.releaseAll(`npc-${a.id}`);
-        a.root.dispose();
-        a.clips.forEach((g) => g.dispose());
-      }
     },
   };
 }
