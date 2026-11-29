@@ -1,0 +1,2509 @@
+[
+  {
+    "id": "Meridian Campus",
+    "url": "/assets/city/district-meridian-campus.glb.gz",
+    "bytes": 474923,
+    "lodUrl": "/assets/city/lod-meridian-campus.glb.gz",
+    "lodBytes": 236934,
+    "bounds": {
+      "minX": -28,
+      "maxX": 163,
+      "minZ": -138,
+      "maxZ": 8
+    },
+    "proxies": [
+      {
+        "id": "Meridian Research",
+        "x": 62,
+        "z": -76,
+        "w": 34,
+        "d": 34,
+        "h": 74,
+        "style": "tower",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Computing Faculty",
+        "x": 65,
+        "z": -12,
+        "w": 27,
+        "d": 24,
+        "h": 18,
+        "style": "library",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Robotics Workshop",
+        "x": 135,
+        "z": -76,
+        "w": 48,
+        "d": 40,
+        "h": 16,
+        "style": "library",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Photon Laboratories",
+        "x": 137,
+        "z": -12,
+        "w": 32,
+        "d": 32,
+        "h": 52,
+        "style": "tower",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Innovation House",
+        "x": 12,
+        "z": -76,
+        "w": 22,
+        "d": 24,
+        "h": 96,
+        "style": "tower",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "North Archive",
+        "x": -14,
+        "z": -77,
+        "w": 20,
+        "d": 21,
+        "h": 25,
+        "style": "library",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Observatory Court",
+        "x": 64,
+        "z": -127,
+        "w": 32,
+        "d": 14,
+        "h": 18,
+        "style": "brick",
+        "district": "Meridian Campus"
+      },
+      {
+        "id": "Campus Makers Row",
+        "x": 136,
+        "z": -49,
+        "w": 44,
+        "d": 10,
+        "h": 9.5,
+        "style": "shoprow",
+        "district": "Meridian Campus"
+      }
+    ]
+  },
+  {
+    "id": "Westbank Residences",
+    "url": "/assets/city/district-westbank-residences.glb.gz",
+    "bytes": 1325564,
+    "lodUrl": "/assets/city/lod-westbank-residences.glb.gz",
+    "lodBytes": 467780,
+    "bounds": {
+      "minX": -162,
+      "maxX": 1,
+      "minZ": -100,
+      "maxZ": 202
+    },
+    "proxies": [
+      {
+        "id": "Canal House",
+        "x": -64,
+        "z": -76,
+        "w": 27,
+        "d": 24,
+        "h": 28,
+        "style": "brick",
+        "district": "Westbank Residences"
+      },
+      {
+        "x": -135,
+        "z": -83.2,
+        "w": 42,
+        "d": 23.2,
+        "h": 27
+      },
+      {
+        "x": -148.44,
+        "z": -65.6,
+        "w": 15.12,
+        "d": 17.6,
+        "h": 27
+      },
+      {
+        "x": -79.76,
+        "z": -11,
+        "w": 23.04,
+        "d": 32,
+        "h": 23
+      },
+      {
+        "x": -63.2,
+        "z": -20.6,
+        "w": 12.959999999999999,
+        "d": 14.08,
+        "h": 23
+      },
+      {
+        "id": "Walnut Townhouses",
+        "x": -134,
+        "z": -12,
+        "w": 46,
+        "d": 38,
+        "h": 12,
+        "style": "gable",
+        "district": "Westbank Residences"
+      },
+      {
+        "id": "Juniper Court",
+        "x": -74,
+        "z": 52,
+        "w": 36,
+        "d": 20,
+        "h": 20,
+        "style": "brick",
+        "district": "Westbank Residences"
+      },
+      {
+        "x": -140.8,
+        "z": 51,
+        "w": 19.2,
+        "d": 20,
+        "h": 23
+      },
+      {
+        "x": -127,
+        "z": 45,
+        "w": 10.799999999999999,
+        "d": 8.8,
+        "h": 23
+      },
+      {
+        "x": -64,
+        "z": 98.16,
+        "w": 42,
+        "d": 22.04,
+        "h": 23
+      },
+      {
+        "x": -77.44,
+        "z": 114.88,
+        "w": 15.12,
+        "d": 16.72,
+        "h": 23
+      },
+      {
+        "id": "Courtyard Homes",
+        "x": -137,
+        "z": 100,
+        "w": 42,
+        "d": 24,
+        "h": 14,
+        "style": "gable",
+        "district": "Westbank Residences"
+      },
+      {
+        "id": "Westbank School",
+        "x": -136,
+        "z": 122,
+        "w": 31,
+        "d": 10,
+        "h": 8,
+        "style": "library",
+        "district": "Westbank Residences"
+      },
+      {
+        "x": -16.2,
+        "z": 104,
+        "w": 12.8,
+        "d": 29,
+        "h": 23
+      },
+      {
+        "x": -7,
+        "z": 95.3,
+        "w": 7.199999999999999,
+        "d": 12.76,
+        "h": 23
+      },
+      {
+        "x": -17,
+        "z": 172.6,
+        "w": 23,
+        "d": 17.4,
+        "h": 23
+      },
+      {
+        "x": -24.36,
+        "z": 185.8,
+        "w": 8.28,
+        "d": 13.2,
+        "h": 23
+      },
+      {
+        "id": "Chestnut Row",
+        "x": -65,
+        "z": 177,
+        "w": 42,
+        "d": 42,
+        "h": 20,
+        "style": "brick",
+        "district": "Westbank Residences"
+      },
+      {
+        "id": "Canal Corner Shops",
+        "x": -65,
+        "z": -49,
+        "w": 42,
+        "d": 10,
+        "h": 10.4,
+        "style": "shoprow",
+        "district": "Westbank Residences"
+      },
+      {
+        "id": "Westbank Grocers",
+        "x": -136,
+        "z": -49,
+        "w": 44,
+        "d": 10,
+        "h": 8.5,
+        "style": "shoprow",
+        "district": "Westbank Residences"
+      }
+    ]
+  },
+  {
+    "id": "Foundry Market",
+    "url": "/assets/city/district-foundry-market.glb.gz",
+    "bytes": 770880,
+    "lodUrl": "/assets/city/lod-foundry-market.glb.gz",
+    "lodBytes": 274104,
+    "bounds": {
+      "minX": -2,
+      "maxX": 164,
+      "minZ": 35,
+      "maxZ": 134.5
+    },
+    "proxies": [
+      {
+        "x": 73,
+        "z": 50,
+        "w": 40,
+        "d": 11,
+        "h": 17
+      },
+      {
+        "id": "Market Exchange",
+        "x": 136,
+        "z": 49,
+        "w": 48,
+        "d": 20,
+        "h": 26,
+        "style": "brick",
+        "district": "Foundry Market"
+      },
+      {
+        "id": "The Loom",
+        "x": 63,
+        "z": 102,
+        "w": 44,
+        "d": 30,
+        "h": 15,
+        "style": "gable",
+        "district": "Foundry Market"
+      },
+      {
+        "id": "Station Hotel",
+        "x": 138,
+        "z": 99,
+        "w": 43,
+        "d": 44,
+        "h": 57,
+        "style": "tower",
+        "district": "Foundry Market"
+      },
+      {
+        "x": 137,
+        "z": 124,
+        "w": 34,
+        "d": 1,
+        "h": 9
+      },
+      {
+        "id": "Southbank Studios",
+        "x": 12,
+        "z": 102,
+        "w": 20,
+        "d": 26,
+        "h": 18,
+        "style": "brick",
+        "district": "Foundry Market"
+      },
+      {
+        "id": "Loom Courtyard Shops",
+        "x": 64,
+        "z": 126,
+        "w": 42,
+        "d": 9,
+        "h": 8.5,
+        "style": "shoprow",
+        "district": "Foundry Market"
+      }
+    ]
+  },
+  {
+    "id": "River Gardens",
+    "url": "/assets/city/district-river-gardens.glb.gz",
+    "bytes": 408448,
+    "lodUrl": "/assets/city/lod-river-gardens.glb.gz",
+    "lodBytes": 159893,
+    "bounds": {
+      "minX": -162,
+      "maxX": 157,
+      "minZ": 152,
+      "maxZ": 205
+    },
+    "proxies": [
+      {
+        "id": "Park Reading Room",
+        "x": 134,
+        "z": 171,
+        "w": 30,
+        "d": 28,
+        "h": 12,
+        "style": "library",
+        "district": "River Gardens"
+      },
+      {
+        "id": "Recreation Pavilion",
+        "x": 136,
+        "z": 196,
+        "w": 34,
+        "d": 10,
+        "h": 8,
+        "style": "gable",
+        "district": "River Gardens"
+      },
+      {
+        "id": "Garden Conservatory",
+        "x": 15,
+        "z": 179,
+        "w": 20,
+        "d": 30,
+        "h": 14,
+        "style": "library",
+        "district": "River Gardens"
+      },
+      {
+        "id": "West Sports Hall",
+        "x": -135,
+        "z": 177,
+        "w": 46,
+        "d": 42,
+        "h": 14,
+        "style": "gable",
+        "district": "River Gardens"
+      }
+    ]
+  },
+  {
+    "id": "Station Quarter",
+    "url": "/assets/city/district-station-quarter.glb.gz",
+    "bytes": 491368,
+    "lodUrl": "/assets/city/lod-station-quarter.glb.gz",
+    "lodBytes": 200275,
+    "bounds": {
+      "minX": -237,
+      "maxX": -181,
+      "minZ": -102,
+      "maxZ": 198
+    },
+    "proxies": [
+      {
+        "id": "Exchange Terminal",
+        "x": -209,
+        "z": -76,
+        "w": 48,
+        "d": 44,
+        "h": 42,
+        "style": "tower",
+        "district": "Station Quarter"
+      },
+      {
+        "x": -209,
+        "z": -12,
+        "w": 44,
+        "d": 25,
+        "h": 16
+      },
+      {
+        "id": "Platform House",
+        "x": -209,
+        "z": 49,
+        "w": 44,
+        "d": 18,
+        "h": 24,
+        "style": "brick",
+        "district": "Station Quarter"
+      },
+      {
+        "id": "Railway Apartments",
+        "x": -209,
+        "z": 104,
+        "w": 48,
+        "d": 44,
+        "h": 31,
+        "style": "brick",
+        "district": "Station Quarter"
+      },
+      {
+        "id": "Westbank Assembly",
+        "x": -209,
+        "z": 177,
+        "w": 44,
+        "d": 34,
+        "h": 17,
+        "style": "library",
+        "district": "Station Quarter"
+      }
+    ]
+  },
+  {
+    "id": "Harbour Works",
+    "url": "/assets/city/district-harbour-works.glb.gz",
+    "bytes": 22065,
+    "lodUrl": "/assets/city/lod-harbour-works.glb.gz",
+    "lodBytes": 15341,
+    "bounds": {
+      "minX": 181,
+      "maxX": 237,
+      "minZ": -96.5,
+      "maxZ": 197.5
+    },
+    "proxies": [
+      {
+        "id": "Precision Works",
+        "x": 209,
+        "z": -76,
+        "w": 43,
+        "d": 33,
+        "h": 12,
+        "style": "works",
+        "district": "Harbour Works"
+      },
+      {
+        "id": "Harbour Fabrication",
+        "x": 209,
+        "z": -12,
+        "w": 43,
+        "d": 33,
+        "h": 13,
+        "style": "works",
+        "district": "Harbour Works"
+      },
+      {
+        "id": "Freight Exchange",
+        "x": 209,
+        "z": 49,
+        "w": 43,
+        "d": 18,
+        "h": 17,
+        "style": "works",
+        "district": "Harbour Works"
+      },
+      {
+        "id": "Foundry Workshops",
+        "x": 209,
+        "z": 104,
+        "w": 48,
+        "d": 42,
+        "h": 15,
+        "style": "works",
+        "district": "Harbour Works"
+      },
+      {
+        "id": "Maritime Archive",
+        "x": 209,
+        "z": 177,
+        "w": 43,
+        "d": 33,
+        "h": 18,
+        "style": "works",
+        "district": "Harbour Works"
+      }
+    ]
+  },
+  {
+    "id": "Southbank Promenade",
+    "url": "/assets/city/district-southbank-promenade.glb.gz",
+    "bytes": 678572,
+    "lodUrl": "/assets/city/lod-southbank-promenade.glb.gz",
+    "lodBytes": 267765,
+    "bounds": {
+      "minX": -236,
+      "maxX": 235,
+      "minZ": 223,
+      "maxZ": 273
+    },
+    "proxies": [
+      {
+        "id": "Southbank Exchange",
+        "x": 136,
+        "z": 248,
+        "w": 46,
+        "d": 42,
+        "h": 34,
+        "style": "tower",
+        "district": "Southbank Promenade"
+      },
+      {
+        "x": 56.96,
+        "z": 248,
+        "w": 28.16,
+        "d": 38,
+        "h": 18
+      },
+      {
+        "x": 77.2,
+        "z": 236.6,
+        "w": 15.84,
+        "d": 16.72,
+        "h": 18
+      },
+      {
+        "id": "Promenade Hall",
+        "x": -4,
+        "z": 248,
+        "w": 43,
+        "d": 36,
+        "h": 12,
+        "style": "library",
+        "district": "Southbank Promenade"
+      },
+      {
+        "id": "Linden Mews",
+        "x": -65,
+        "z": 248,
+        "w": 44,
+        "d": 42,
+        "h": 15,
+        "style": "gable",
+        "district": "Southbank Promenade"
+      },
+      {
+        "x": -136,
+        "z": 240.44,
+        "w": 46,
+        "d": 24.36,
+        "h": 23
+      },
+      {
+        "x": -150.72,
+        "z": 258.92,
+        "w": 16.56,
+        "d": 18.48,
+        "h": 23
+      },
+      {
+        "id": "Founders Gallery",
+        "x": -209,
+        "z": 248,
+        "w": 46,
+        "d": 38,
+        "h": 16,
+        "style": "library",
+        "district": "Southbank Promenade"
+      },
+      {
+        "id": "Harbour Offices",
+        "x": 209,
+        "z": 248,
+        "w": 44,
+        "d": 40,
+        "h": 30,
+        "style": "tower",
+        "district": "Southbank Promenade"
+      }
+    ]
+  },
+  {
+    "id": "Linden Suburbs",
+    "url": "/assets/city/district-linden-suburbs.glb.gz",
+    "bytes": 364941,
+    "lodUrl": "/assets/city/lod-linden-suburbs.glb.gz",
+    "lodBytes": 162761,
+    "bounds": {
+      "minX": -236,
+      "maxX": -41,
+      "minZ": -170,
+      "maxZ": -111
+    },
+    "proxies": [
+      {
+        "id": "Linden Village",
+        "x": -209,
+        "z": -151,
+        "w": 40,
+        "d": 30,
+        "h": 11,
+        "style": "gable",
+        "district": "Linden Suburbs"
+      },
+      {
+        "x": -136,
+        "z": -156.22,
+        "w": 44,
+        "d": 16.82,
+        "h": 15
+      },
+      {
+        "x": -150.08,
+        "z": -143.46,
+        "w": 15.84,
+        "d": 12.76,
+        "h": 15
+      },
+      {
+        "id": "Northside Community Hall",
+        "x": -65,
+        "z": -151,
+        "w": 38,
+        "d": 27,
+        "h": 12,
+        "style": "library",
+        "district": "Linden Suburbs"
+      },
+      {
+        "id": "Linden Local Shops",
+        "x": -209,
+        "z": -121,
+        "w": 46,
+        "d": 10,
+        "h": 8.8,
+        "style": "shoprow",
+        "district": "Linden Suburbs"
+      },
+      {
+        "id": "Linden Bakery Row",
+        "x": -136,
+        "z": -121,
+        "w": 44,
+        "d": 10,
+        "h": 10.5,
+        "style": "shoprow",
+        "district": "Linden Suburbs"
+      },
+      {
+        "id": "Community High Street",
+        "x": -65,
+        "z": -120,
+        "w": 40,
+        "d": 10,
+        "h": 8.4,
+        "style": "shoprow",
+        "district": "Linden Suburbs"
+      }
+    ]
+  },
+  {
+    "id": "Northgate Centre",
+    "url": "/assets/city/district-northgate-centre.glb.gz",
+    "bytes": 343182,
+    "lodUrl": "/assets/city/lod-northgate-centre.glb.gz",
+    "lodBytes": 167307,
+    "bounds": {
+      "minX": -21,
+      "maxX": 234,
+      "minZ": -172,
+      "maxZ": -111
+    },
+    "proxies": [
+      {
+        "id": "Northgate Exchange",
+        "x": 64,
+        "z": -151,
+        "w": 40,
+        "d": 30,
+        "h": 63,
+        "style": "tower",
+        "district": "Northgate Centre"
+      },
+      {
+        "x": 136,
+        "z": -151,
+        "w": 42,
+        "d": 21,
+        "h": 19
+      },
+      {
+        "id": "Northgate Police & Services",
+        "x": 209,
+        "z": -151,
+        "w": 38,
+        "d": 28,
+        "h": 14,
+        "style": "works",
+        "district": "Northgate Centre"
+      },
+      {
+        "x": 0,
+        "z": -155.2,
+        "w": 34,
+        "d": 23.2,
+        "h": 21
+      },
+      {
+        "x": -10.88,
+        "z": -137.6,
+        "w": 12.24,
+        "d": 17.6,
+        "h": 21
+      },
+      {
+        "id": "Northgate Dining Rooms",
+        "x": 136,
+        "z": -120,
+        "w": 44,
+        "d": 10,
+        "h": 11.5,
+        "style": "shoprow",
+        "district": "Northgate Centre"
+      },
+      {
+        "id": "Services Corner",
+        "x": 209,
+        "z": -120,
+        "w": 42,
+        "d": 10,
+        "h": 8.5,
+        "style": "shoprow",
+        "district": "Northgate Centre"
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -3 -3",
+    "url": "/assets/city/district-alder-heights--3--3.glb.gz",
+    "bytes": 152592,
+    "lodUrl": "/assets/city/lod-alder-heights--3--3.glb.gz",
+    "lodBytes": 69946,
+    "bounds": {
+      "minX": -381,
+      "maxX": -279,
+      "minZ": -309,
+      "maxZ": -273
+    },
+    "proxies": [
+      {
+        "x": -353,
+        "z": -291,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": -294,
+        "z": -296.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -301.04,
+        "z": -283.72,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -2 -3",
+    "url": "/assets/city/district-alder-heights--2--3.glb.gz",
+    "bytes": 213645,
+    "lodUrl": "/assets/city/lod-alder-heights--2--3.glb.gz",
+    "lodBytes": 93901,
+    "bounds": {
+      "minX": -283,
+      "maxX": -181,
+      "minZ": -309,
+      "maxZ": -273
+    },
+    "proxies": [
+      {
+        "x": -271.52,
+        "z": -291,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -261.4,
+        "z": -299.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "id": "Alder Heights Cedar 1 Court",
+        "x": -222,
+        "z": -291,
+        "w": 9.8,
+        "d": 11.05,
+        "h": 9.1,
+        "style": "asset",
+        "district": "Alder Heights",
+        "variant": 2,
+        "family": "diagrid",
+        "asset": "country-farmhouse.glb"
+      },
+      {
+        "id": "Alder Heights Cedar 1 Mews",
+        "x": -196,
+        "z": -291,
+        "w": 22,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "Alder Heights",
+        "variant": 3,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -1 -3",
+    "url": "/assets/city/district-alder-heights--1--3.glb.gz",
+    "bytes": 221349,
+    "lodUrl": "/assets/city/lod-alder-heights--1--3.glb.gz",
+    "lodBytes": 95232,
+    "bounds": {
+      "minX": -165,
+      "maxX": -37,
+      "minZ": -309,
+      "maxZ": -273
+    },
+    "proxies": [
+      {
+        "x": -137,
+        "z": -291,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": -81.52,
+        "z": -291,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -71.4,
+        "z": -299.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": -52,
+        "z": -296.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -59.04,
+        "z": -283.72,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 0 -3",
+    "url": "/assets/city/district-civic-heights-0--3.glb.gz",
+    "bytes": 208464,
+    "lodUrl": "/assets/city/lod-civic-heights-0--3.glb.gz",
+    "lodBytes": 117861,
+    "bounds": {
+      "minX": -21,
+      "maxX": 155,
+      "minZ": -311,
+      "maxZ": -271
+    },
+    "proxies": [
+      {
+        "id": "Civic Heights Maple 1 Exchange",
+        "x": 0,
+        "z": -291,
+        "w": 34,
+        "d": 32,
+        "h": 28,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 5,
+        "family": "lantern"
+      },
+      {
+        "x": 65,
+        "z": -291,
+        "w": 48,
+        "d": 23,
+        "h": 10
+      },
+      {
+        "id": "Civic Heights Pine 1 Exchange",
+        "x": 137,
+        "z": -291,
+        "w": 28,
+        "d": 32,
+        "h": 19.55,
+        "style": "asset",
+        "district": "Civic Heights",
+        "variant": 7,
+        "family": "hotel",
+        "asset": "art-deco-cinema.glb"
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 1 -3",
+    "url": "/assets/city/district-civic-heights-1--3.glb.gz",
+    "bytes": 80131,
+    "lodUrl": "/assets/city/lod-civic-heights-1--3.glb.gz",
+    "lodBytes": 48767,
+    "bounds": {
+      "minX": 181,
+      "maxX": 237,
+      "minZ": -311,
+      "maxZ": -271
+    },
+    "proxies": [
+      {
+        "id": "Civic Heights Rowan 1 Exchange",
+        "x": 209,
+        "z": -291,
+        "w": 48,
+        "d": 32,
+        "h": 64,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 8,
+        "family": "split"
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 1 -2",
+    "url": "/assets/city/district-civic-heights-1--2.glb.gz",
+    "bytes": 234107,
+    "lodUrl": "/assets/city/lod-civic-heights-1--2.glb.gz",
+    "lodBytes": 152800,
+    "bounds": {
+      "minX": 181,
+      "maxX": 311,
+      "minZ": -318,
+      "maxZ": -199
+    },
+    "proxies": [
+      {
+        "x": 209,
+        "z": -219,
+        "w": 48,
+        "d": 23,
+        "h": 16
+      },
+      {
+        "id": "Civic Heights Sycamore 2 Exchange",
+        "x": 281,
+        "z": -219,
+        "w": 28,
+        "d": 24,
+        "h": 20,
+        "style": "asset",
+        "district": "Civic Heights",
+        "variant": 10,
+        "family": "diagrid",
+        "asset": "boutique-hotel.glb"
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 2 -3",
+    "url": "/assets/city/district-civic-heights-2--3.glb.gz",
+    "bytes": 71297,
+    "lodUrl": "/assets/city/lod-civic-heights-2--3.glb.gz",
+    "lodBytes": 41893,
+    "bounds": {
+      "minX": 325,
+      "maxX": 381,
+      "minZ": -311,
+      "maxZ": -271
+    },
+    "proxies": [
+      {
+        "id": "Civic Heights Willow 1 Exchange",
+        "x": 353,
+        "z": -291,
+        "w": 48,
+        "d": 32,
+        "h": 28,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 10,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -3 -2",
+    "url": "/assets/city/district-alder-heights--3--2.glb.gz",
+    "bytes": 163098,
+    "lodUrl": "/assets/city/lod-alder-heights--3--2.glb.gz",
+    "lodBytes": 68071,
+    "bounds": {
+      "minX": -381,
+      "maxX": -325,
+      "minZ": -237,
+      "maxZ": -201
+    },
+    "proxies": [
+      {
+        "x": -366,
+        "z": -224.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": -373.04,
+        "z": -211.72,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "x": -343.52,
+        "z": -219,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": -333.4,
+        "z": -227.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -2 -2",
+    "url": "/assets/city/district-alder-heights--2--2.glb.gz",
+    "bytes": 202157,
+    "lodUrl": "/assets/city/lod-alder-heights--2--2.glb.gz",
+    "lodBytes": 88819,
+    "bounds": {
+      "minX": -311,
+      "maxX": -135,
+      "minZ": -246,
+      "maxZ": -186
+    },
+    "proxies": [
+      {
+        "x": -209,
+        "z": -219,
+        "w": 48,
+        "d": 19,
+        "h": 16
+      },
+      {
+        "x": -153.52,
+        "z": -219,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": -143.4,
+        "z": -227.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      }
+    ]
+  },
+  {
+    "id": "Alder Heights -1 -2",
+    "url": "/assets/city/district-alder-heights--1--2.glb.gz",
+    "bytes": 317186,
+    "lodUrl": "/assets/city/lod-alder-heights--1--2.glb.gz",
+    "lodBytes": 114200,
+    "bounds": {
+      "minX": -139,
+      "maxX": -37,
+      "minZ": -237,
+      "maxZ": -201
+    },
+    "proxies": [
+      {
+        "x": -124,
+        "z": -224.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": -131.04,
+        "z": -211.72,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "id": "Alder Heights Laurel 2 Court",
+        "x": -78,
+        "z": -219,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Alder Heights",
+        "variant": 5,
+        "family": "lantern"
+      },
+      {
+        "id": "Alder Heights Laurel 2 Mews",
+        "x": -52,
+        "z": -219,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Alder Heights",
+        "variant": 6,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 0 -2",
+    "url": "/assets/city/district-civic-heights-0--2.glb.gz",
+    "bytes": 430015,
+    "lodUrl": "/assets/city/lod-civic-heights-0--2.glb.gz",
+    "lodBytes": 162391,
+    "bounds": {
+      "minX": -21,
+      "maxX": 165,
+      "minZ": -239,
+      "maxZ": -199
+    },
+    "proxies": [
+      {
+        "x": 0,
+        "z": -219,
+        "w": 34,
+        "d": 23,
+        "h": 16
+      },
+      {
+        "id": "Civic Heights Orchard 2 Exchange",
+        "x": 65,
+        "z": -219,
+        "w": 48,
+        "d": 32,
+        "h": 76,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 7,
+        "family": "hotel"
+      },
+      {
+        "id": "Civic Heights Pine 2 Exchange",
+        "x": 137,
+        "z": -219,
+        "w": 48,
+        "d": 32,
+        "h": 28,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 8,
+        "family": "split"
+      }
+    ]
+  },
+  {
+    "id": "Civic Heights 2 -2",
+    "url": "/assets/city/district-civic-heights-2--2.glb.gz",
+    "bytes": 252550,
+    "lodUrl": "/assets/city/lod-civic-heights-2--2.glb.gz",
+    "lodBytes": 81266,
+    "bounds": {
+      "minX": 325,
+      "maxX": 381,
+      "minZ": -239,
+      "maxZ": -199
+    },
+    "proxies": [
+      {
+        "id": "Civic Heights Willow 2 Exchange",
+        "x": 353,
+        "z": -219,
+        "w": 48,
+        "d": 32,
+        "h": 64,
+        "style": "tower",
+        "district": "Civic Heights",
+        "variant": 11,
+        "family": "hotel"
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -3 -2",
+    "url": "/assets/city/district-oakridge--3--2.glb.gz",
+    "bytes": 242657,
+    "lodUrl": "/assets/city/lod-oakridge--3--2.glb.gz",
+    "lodBytes": 95439,
+    "bounds": {
+      "minX": -381,
+      "maxX": -325,
+      "minZ": -165,
+      "maxZ": -129
+    },
+    "proxies": [
+      {
+        "id": "Oakridge Ash 3 Court",
+        "x": -366,
+        "z": -147,
+        "w": 22,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "Oakridge",
+        "variant": 2,
+        "family": "diagrid"
+      },
+      {
+        "id": "Oakridge Ash 3 Mews",
+        "x": -340,
+        "z": -147,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Oakridge",
+        "variant": 3,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -2 -2",
+    "url": "/assets/city/district-oakridge--2--2.glb.gz",
+    "bytes": 103664,
+    "lodUrl": "/assets/city/lod-oakridge--2--2.glb.gz",
+    "lodBytes": 50115,
+    "bounds": {
+      "minX": -309,
+      "maxX": -253,
+      "minZ": -165,
+      "maxZ": -129
+    },
+    "proxies": [
+      {
+        "x": -281,
+        "z": -147,
+        "w": 48,
+        "d": 19,
+        "h": 13
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 1 -2",
+    "url": "/assets/city/district-eastgate-business-1--2.glb.gz",
+    "bytes": 154249,
+    "lodUrl": "/assets/city/lod-eastgate-business-1--2.glb.gz",
+    "lodBytes": 58166,
+    "bounds": {
+      "minX": 265,
+      "maxX": 309,
+      "minZ": -167,
+      "maxZ": -127
+    },
+    "proxies": [
+      {
+        "id": "Eastgate Business Sycamore 3 Exchange",
+        "x": 287,
+        "z": -147,
+        "w": 36,
+        "d": 32,
+        "h": 28,
+        "style": "tower",
+        "district": "Eastgate Business",
+        "variant": 11,
+        "family": "hotel"
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 2 -2",
+    "url": "/assets/city/district-eastgate-business-2--2.glb.gz",
+    "bytes": 107229,
+    "lodUrl": "/assets/city/lod-eastgate-business-2--2.glb.gz",
+    "lodBytes": 51014,
+    "bounds": {
+      "minX": 325,
+      "maxX": 381,
+      "minZ": -167,
+      "maxZ": -127
+    },
+    "proxies": [
+      {
+        "x": 353,
+        "z": -147,
+        "w": 48,
+        "d": 23,
+        "h": 13
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -3 -1",
+    "url": "/assets/city/district-oakridge--3--1.glb.gz",
+    "bytes": 414447,
+    "lodUrl": "/assets/city/lod-oakridge--3--1.glb.gz",
+    "lodBytes": 164373,
+    "bounds": {
+      "minX": -381,
+      "maxX": -279,
+      "minZ": -93,
+      "maxZ": 11
+    },
+    "proxies": [
+      {
+        "x": -353,
+        "z": -75,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": -297.52,
+        "z": -75,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -287.4,
+        "z": -83.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": -369.52,
+        "z": -7,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": -359.4,
+        "z": -15.4,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "x": -340,
+        "z": -12.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": -347.04,
+        "z": 0.28000000000000025,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "id": "Oakridge Birch 5 Court",
+        "x": -294,
+        "z": -7,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Oakridge",
+        "variant": 5,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -2 -1",
+    "url": "/assets/city/district-oakridge--2--1.glb.gz",
+    "bytes": 201649,
+    "lodUrl": "/assets/city/lod-oakridge--2--1.glb.gz",
+    "lodBytes": 76971,
+    "bounds": {
+      "minX": -283,
+      "maxX": -253,
+      "minZ": -93,
+      "maxZ": 11
+    },
+    "proxies": [
+      {
+        "x": -268,
+        "z": -80.04,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -275.04,
+        "z": -67.72,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "id": "Oakridge Birch 5 Mews",
+        "x": -268,
+        "z": -7,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Oakridge",
+        "variant": 6,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 1 -1",
+    "url": "/assets/city/district-eastgate-business-1--1.glb.gz",
+    "bytes": 132934,
+    "lodUrl": "/assets/city/lod-eastgate-business-1--1.glb.gz",
+    "lodBytes": 71060,
+    "bounds": {
+      "minX": 265,
+      "maxX": 309,
+      "minZ": -95,
+      "maxZ": 13
+    },
+    "proxies": [
+      {
+        "x": 287,
+        "z": -75,
+        "w": 36,
+        "d": 23,
+        "h": 10
+      },
+      {
+        "id": "Eastgate Business Sycamore 5 Exchange",
+        "x": 287,
+        "z": -7,
+        "w": 36,
+        "d": 32,
+        "h": 40,
+        "style": "tower",
+        "district": "Eastgate Business",
+        "variant": 13,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 2 -1",
+    "url": "/assets/city/district-eastgate-business-2--1.glb.gz",
+    "bytes": 153727,
+    "lodUrl": "/assets/city/lod-eastgate-business-2--1.glb.gz",
+    "lodBytes": 91990,
+    "bounds": {
+      "minX": 325,
+      "maxX": 381,
+      "minZ": -95,
+      "maxZ": 13
+    },
+    "proxies": [
+      {
+        "id": "Eastgate Business Willow 4 Exchange",
+        "x": 353,
+        "z": -75,
+        "w": 48,
+        "d": 32,
+        "h": 76,
+        "style": "tower",
+        "district": "Eastgate Business",
+        "variant": 13,
+        "family": "lantern"
+      },
+      {
+        "id": "Eastgate Business Willow 5 Exchange",
+        "x": 353,
+        "z": -7,
+        "w": 48,
+        "d": 32,
+        "h": 52,
+        "style": "tower",
+        "district": "Eastgate Business",
+        "variant": 14,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -3 0",
+    "url": "/assets/city/district-oakridge--3-0.glb.gz",
+    "bytes": 91481,
+    "lodUrl": "/assets/city/lod-oakridge--3-0.glb.gz",
+    "lodBytes": 37078,
+    "bounds": {
+      "minX": -381,
+      "maxX": -325,
+      "minZ": 38,
+      "maxZ": 58
+    },
+    "proxies": [
+      {
+        "id": "Oakridge Ash 6 Exchange",
+        "x": -353,
+        "z": 48,
+        "w": 48,
+        "d": 12,
+        "h": 7,
+        "style": "gable",
+        "district": "Oakridge",
+        "variant": 5,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Oakridge -2 0",
+    "url": "/assets/city/district-oakridge--2-0.glb.gz",
+    "bytes": 87271,
+    "lodUrl": "/assets/city/lod-oakridge--2-0.glb.gz",
+    "lodBytes": 44942,
+    "bounds": {
+      "minX": -309,
+      "maxX": -253,
+      "minZ": 38,
+      "maxZ": 58
+    },
+    "proxies": [
+      {
+        "x": -281,
+        "z": 48,
+        "w": 48,
+        "d": 3,
+        "h": 13
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 1 0",
+    "url": "/assets/city/district-eastgate-business-1-0.glb.gz",
+    "bytes": 57288,
+    "lodUrl": "/assets/city/lod-eastgate-business-1-0.glb.gz",
+    "lodBytes": 34393,
+    "bounds": {
+      "minX": 265,
+      "maxX": 309,
+      "minZ": 38,
+      "maxZ": 58
+    },
+    "proxies": [
+      {
+        "id": "Eastgate Business Sycamore 6 Exchange",
+        "x": 287,
+        "z": 48,
+        "w": 36,
+        "d": 12,
+        "h": 76,
+        "style": "tower",
+        "district": "Eastgate Business",
+        "variant": 14,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Eastgate Business 2 0",
+    "url": "/assets/city/district-eastgate-business-2-0.glb.gz",
+    "bytes": 87339,
+    "lodUrl": "/assets/city/lod-eastgate-business-2-0.glb.gz",
+    "lodBytes": 45110,
+    "bounds": {
+      "minX": 325,
+      "maxX": 381,
+      "minZ": 38,
+      "maxZ": 58
+    },
+    "proxies": [
+      {
+        "x": 353,
+        "z": 48,
+        "w": 48,
+        "d": 3,
+        "h": 13
+      }
+    ]
+  },
+  {
+    "id": "West Commons -3 0",
+    "url": "/assets/city/district-west-commons--3-0.glb.gz",
+    "bytes": 86466,
+    "lodUrl": "/assets/city/lod-west-commons--3-0.glb.gz",
+    "lodBytes": 43099,
+    "bounds": {
+      "minX": -383,
+      "maxX": -279,
+      "minZ": 74,
+      "maxZ": 134
+    },
+    "proxies": [
+      {
+        "x": -294,
+        "z": 95.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -301.04,
+        "z": 108.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      }
+    ]
+  },
+  {
+    "id": "West Commons -2 0",
+    "url": "/assets/city/district-west-commons--2-0.glb.gz",
+    "bytes": 80870,
+    "lodUrl": "/assets/city/lod-west-commons--2-0.glb.gz",
+    "lodBytes": 35670,
+    "bounds": {
+      "minX": -283,
+      "maxX": -253,
+      "minZ": 83,
+      "maxZ": 119
+    },
+    "proxies": [
+      {
+        "x": -271.52,
+        "z": 101,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -261.4,
+        "z": 92.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      }
+    ]
+  },
+  {
+    "id": "Glassworks 1 0",
+    "url": "/assets/city/district-glassworks-1-0.glb.gz",
+    "bytes": 22746,
+    "lodUrl": "/assets/city/lod-glassworks-1-0.glb.gz",
+    "lodBytes": 15149,
+    "bounds": {
+      "minX": 265,
+      "maxX": 283,
+      "minZ": 83,
+      "maxZ": 119
+    },
+    "proxies": [
+      {
+        "id": "Glassworks Sycamore 7 Court",
+        "x": 274,
+        "z": 101,
+        "w": 10,
+        "d": 28,
+        "h": 8,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 15,
+        "family": "hotel"
+      }
+    ]
+  },
+  {
+    "id": "Glassworks 2 0",
+    "url": "/assets/city/district-glassworks-2-0.glb.gz",
+    "bytes": 44666,
+    "lodUrl": "/assets/city/lod-glassworks-2-0.glb.gz",
+    "lodBytes": 30711,
+    "bounds": {
+      "minX": 291,
+      "maxX": 381,
+      "minZ": 83,
+      "maxZ": 119
+    },
+    "proxies": [
+      {
+        "id": "Glassworks Sycamore 7 Mews",
+        "x": 300,
+        "z": 101,
+        "w": 10,
+        "d": 28,
+        "h": 8,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 16,
+        "family": "hotel"
+      },
+      {
+        "id": "Glassworks Willow 7 Court",
+        "x": 340,
+        "z": 101,
+        "w": 22,
+        "d": 28,
+        "h": 8,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 16,
+        "family": "split"
+      },
+      {
+        "id": "Glassworks Willow 7 Mews",
+        "x": 366,
+        "z": 101,
+        "w": 22,
+        "d": 28,
+        "h": 8,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 17,
+        "family": "split"
+      }
+    ]
+  },
+  {
+    "id": "West Commons -3 1",
+    "url": "/assets/city/district-west-commons--3-1.glb.gz",
+    "bytes": 460744,
+    "lodUrl": "/assets/city/lod-west-commons--3-1.glb.gz",
+    "lodBytes": 172014,
+    "bounds": {
+      "minX": -381,
+      "maxX": -279,
+      "minZ": 155,
+      "maxZ": 263
+    },
+    "proxies": [
+      {
+        "x": -366,
+        "z": 167.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": -373.04,
+        "z": 180.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "x": -343.52,
+        "z": 173,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": -333.4,
+        "z": 164.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "id": "West Commons Birch 8 Court",
+        "x": -294,
+        "z": 173,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "West Commons",
+        "variant": 8,
+        "family": "split"
+      },
+      {
+        "id": "West Commons Ash 9 Court",
+        "x": -366,
+        "z": 245,
+        "w": 22,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "West Commons",
+        "variant": 8,
+        "family": "split"
+      },
+      {
+        "id": "West Commons Ash 9 Mews",
+        "x": -340,
+        "z": 245,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "West Commons",
+        "variant": 9,
+        "family": "split"
+      }
+    ]
+  },
+  {
+    "id": "West Commons -2 1",
+    "url": "/assets/city/district-west-commons--2-1.glb.gz",
+    "bytes": 230401,
+    "lodUrl": "/assets/city/lod-west-commons--2-1.glb.gz",
+    "lodBytes": 91407,
+    "bounds": {
+      "minX": -309,
+      "maxX": -253,
+      "minZ": 155,
+      "maxZ": 263
+    },
+    "proxies": [
+      {
+        "id": "West Commons Birch 8 Mews",
+        "x": -268,
+        "z": 173,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "West Commons",
+        "variant": 9,
+        "family": "split"
+      },
+      {
+        "x": -281,
+        "z": 245,
+        "w": 48,
+        "d": 19,
+        "h": 13
+      }
+    ]
+  },
+  {
+    "id": "Glassworks 1 1",
+    "url": "/assets/city/district-glassworks-1-1.glb.gz",
+    "bytes": 32018,
+    "lodUrl": "/assets/city/lod-glassworks-1-1.glb.gz",
+    "lodBytes": 22597,
+    "bounds": {
+      "minX": 265,
+      "maxX": 283,
+      "minZ": 155,
+      "maxZ": 263
+    },
+    "proxies": [
+      {
+        "id": "Glassworks Sycamore 8 Court",
+        "x": 274,
+        "z": 173,
+        "w": 10,
+        "d": 28,
+        "h": 10,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 16,
+        "family": "split"
+      },
+      {
+        "id": "Glassworks Sycamore 9 Court",
+        "x": 274,
+        "z": 245,
+        "w": 10,
+        "d": 28,
+        "h": 12,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 17,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Glassworks 2 1",
+    "url": "/assets/city/district-glassworks-2-1.glb.gz",
+    "bytes": 62783,
+    "lodUrl": "/assets/city/lod-glassworks-2-1.glb.gz",
+    "lodBytes": 47220,
+    "bounds": {
+      "minX": 291,
+      "maxX": 383,
+      "minZ": 155,
+      "maxZ": 278
+    },
+    "proxies": [
+      {
+        "id": "Glassworks Sycamore 8 Mews",
+        "x": 300,
+        "z": 173,
+        "w": 10,
+        "d": 28,
+        "h": 10,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 17,
+        "family": "split"
+      },
+      {
+        "id": "Glassworks Willow 8 Court",
+        "x": 340,
+        "z": 173,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 17,
+        "family": "lantern"
+      },
+      {
+        "id": "Glassworks Willow 8 Mews",
+        "x": 366,
+        "z": 173,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 18,
+        "family": "lantern"
+      },
+      {
+        "id": "Glassworks Sycamore 9 Mews",
+        "x": 300,
+        "z": 245,
+        "w": 10,
+        "d": 28,
+        "h": 12,
+        "style": "works",
+        "district": "Glassworks",
+        "variant": 18,
+        "family": "lantern"
+      }
+    ]
+  },
+  {
+    "id": "Marina Gardens -3 2",
+    "url": "/assets/city/district-marina-gardens--3-2.glb.gz",
+    "bytes": 411628,
+    "lodUrl": "/assets/city/lod-marina-gardens--3-2.glb.gz",
+    "lodBytes": 162171,
+    "bounds": {
+      "minX": -381,
+      "maxX": -279,
+      "minZ": 299,
+      "maxZ": 407
+    },
+    "proxies": [
+      {
+        "x": -353,
+        "z": 317,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": -297.52,
+        "z": 317,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -287.4,
+        "z": 308.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": -369.52,
+        "z": 389,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": -359.4,
+        "z": 380.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "x": -340,
+        "z": 383.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": -347.04,
+        "z": 396.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "id": "Marina Gardens Birch 11 Court",
+        "x": -294,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 11,
+        "family": "hotel"
+      }
+    ]
+  },
+  {
+    "id": "Marina Gardens -2 2",
+    "url": "/assets/city/district-marina-gardens--2-2.glb.gz",
+    "bytes": 511658,
+    "lodUrl": "/assets/city/lod-marina-gardens--2-2.glb.gz",
+    "lodBytes": 189338,
+    "bounds": {
+      "minX": -283,
+      "maxX": -181,
+      "minZ": 299,
+      "maxZ": 407
+    },
+    "proxies": [
+      {
+        "x": -268,
+        "z": 311.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -275.04,
+        "z": 324.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "id": "Marina Gardens Cedar 10 Court",
+        "x": -222,
+        "z": 317,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 11,
+        "family": "hotel"
+      },
+      {
+        "id": "Marina Gardens Cedar 10 Mews",
+        "x": -196,
+        "z": 317,
+        "w": 22,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 12,
+        "family": "hotel"
+      },
+      {
+        "id": "Marina Gardens Birch 11 Mews",
+        "x": -268,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 12,
+        "family": "hotel"
+      },
+      {
+        "x": -209,
+        "z": 389,
+        "w": 48,
+        "d": 19,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "id": "Marina Gardens -1 2",
+    "url": "/assets/city/district-marina-gardens--1-2.glb.gz",
+    "bytes": 463059,
+    "lodUrl": "/assets/city/lod-marina-gardens--1-2.glb.gz",
+    "lodBytes": 180866,
+    "bounds": {
+      "minX": -167,
+      "maxX": -37,
+      "minZ": 299,
+      "maxZ": 422
+    },
+    "proxies": [
+      {
+        "x": -137,
+        "z": 317,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": -78,
+        "z": 311.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": -85.04,
+        "z": 324.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": -55.52,
+        "z": 317,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": -45.4,
+        "z": 308.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "id": "Marina Gardens Laurel 11 Court",
+        "x": -78,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 14,
+        "family": "diagrid"
+      },
+      {
+        "id": "Marina Gardens Laurel 11 Mews",
+        "x": -52,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Marina Gardens",
+        "variant": 15,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Bayfront -1 2",
+    "url": "/assets/city/district-bayfront--1-2.glb.gz",
+    "bytes": 126574,
+    "lodUrl": "/assets/city/lod-bayfront--1-2.glb.gz",
+    "lodBytes": 48115,
+    "bounds": {
+      "minX": -21,
+      "maxX": 2,
+      "minZ": 299,
+      "maxZ": 335
+    },
+    "proxies": [
+      {
+        "id": "Bayfront Maple 10 Court",
+        "x": -9.5,
+        "z": 317,
+        "w": 15,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 14,
+        "family": "diagrid"
+      }
+    ]
+  },
+  {
+    "id": "Bayfront 0 2",
+    "url": "/assets/city/district-bayfront-0-2.glb.gz",
+    "bytes": 499648,
+    "lodUrl": "/assets/city/lod-bayfront-0-2.glb.gz",
+    "lodBytes": 203040,
+    "bounds": {
+      "minX": -21,
+      "maxX": 167,
+      "minZ": 299,
+      "maxZ": 422
+    },
+    "proxies": [
+      {
+        "id": "Bayfront Maple 10 Mews",
+        "x": 9.5,
+        "z": 317,
+        "w": 15,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 15,
+        "family": "diagrid"
+      },
+      {
+        "x": 65,
+        "z": 317,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": 120.48,
+        "z": 317,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": 130.6,
+        "z": 308.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": 0,
+        "z": 389,
+        "w": 34,
+        "d": 19,
+        "h": 16
+      },
+      {
+        "x": 48.48,
+        "z": 389,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": 58.6,
+        "z": 380.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "x": 78,
+        "z": 383.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": 70.96,
+        "z": 396.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      }
+    ]
+  },
+  {
+    "id": "Bayfront 1 2",
+    "url": "/assets/city/district-bayfront-1-2.glb.gz",
+    "bytes": 542884,
+    "lodUrl": "/assets/city/lod-bayfront-1-2.glb.gz",
+    "lodBytes": 209115,
+    "bounds": {
+      "minX": 135,
+      "maxX": 309,
+      "minZ": 299,
+      "maxZ": 407
+    },
+    "proxies": [
+      {
+        "x": 150,
+        "z": 311.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": 142.96,
+        "z": 324.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "id": "Bayfront Rowan 10 Court",
+        "x": 196,
+        "z": 317,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 17,
+        "family": "lantern"
+      },
+      {
+        "id": "Bayfront Rowan 10 Mews",
+        "x": 222,
+        "z": 317,
+        "w": 22,
+        "d": 28,
+        "h": 7,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 18,
+        "family": "lantern"
+      },
+      {
+        "x": 281,
+        "z": 317,
+        "w": 48,
+        "d": 19,
+        "h": 10
+      },
+      {
+        "x": 209,
+        "z": 389,
+        "w": 48,
+        "d": 19,
+        "h": 16
+      },
+      {
+        "x": 268,
+        "z": 383.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 18.2
+      },
+      {
+        "x": 260.96,
+        "z": 396.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      }
+    ]
+  },
+  {
+    "id": "Bayfront 2 2",
+    "url": "/assets/city/district-bayfront-2-2.glb.gz",
+    "bytes": 447469,
+    "lodUrl": "/assets/city/lod-bayfront-2-2.glb.gz",
+    "lodBytes": 159114,
+    "bounds": {
+      "minX": 279,
+      "maxX": 381,
+      "minZ": 299,
+      "maxZ": 407
+    },
+    "proxies": [
+      {
+        "x": 340,
+        "z": 311.96,
+        "w": 22,
+        "d": 16.24,
+        "h": 15
+      },
+      {
+        "x": 332.96,
+        "z": 324.28,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": 362.48,
+        "z": 317,
+        "w": 14.08,
+        "d": 28,
+        "h": 15
+      },
+      {
+        "x": 372.6,
+        "z": 308.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 15
+      },
+      {
+        "x": 290.48,
+        "z": 389,
+        "w": 14.08,
+        "d": 28,
+        "h": 18.2
+      },
+      {
+        "x": 300.6,
+        "z": 380.6,
+        "w": 7.92,
+        "d": 12.32,
+        "h": 18.2
+      },
+      {
+        "id": "Bayfront Willow 11 Court",
+        "x": 340,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 8.5,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 20,
+        "family": "split"
+      },
+      {
+        "id": "Bayfront Willow 11 Mews",
+        "x": 366,
+        "z": 389,
+        "w": 22,
+        "d": 28,
+        "h": 10,
+        "style": "gable",
+        "district": "Bayfront",
+        "variant": 21,
+        "family": "split"
+      }
+    ]
+  }
+]

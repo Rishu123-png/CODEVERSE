@@ -1,13 +1,14 @@
 node_modules
 dist
 .cache
+artifacts
+captures
 playwright-report
 test-results
 coverage
 package-lock.json
-
-# Machine-recorded browser snapshots; do not rewrite historical evidence.
-docs/evidence/g1-visual/**/*.json
-docs/evidence/g1-graphics/**/*.json
-docs/evidence/g1-graphics/**/*.md
-docs/evidence/g2/**/*.json
+scripts/art/package-lock.json
+# Verbatim upstream code and legal notices.
+public/assets/decoders/
+public/assets/licenses/car-concept-source.md
+public/assets/licenses/meshoptimizer-MIT.md

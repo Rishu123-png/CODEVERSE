@@ -1,77 +1,91 @@
 # CodeVerse
 
-PC-first browser 3D educational/social game in development. **Current build: G1 early playable**, not final premium-art or laptop-performance acceptance. The actual React/TypeScript/Babylon app now contains an original landmark/plaza, planting, a textured Microsoft Rocketbox player with MIT-licensed idle/walk/run clips, third-person movement/camera and a genuine entrance information interaction.
+A PC-first, playable browser city built with React, TypeScript and Babylon.js. Continue exploring the original Central Plaza, connected districts, market arcades, gardens, the Linden neighbourhood and Northgate centre. The connected world now spans 828 × 800 metres, with 72 additional developed street blocks and six new public gardens. Local assets include eight resident appearances plus the retained player and three vehicle models. No backend, account, credentials or external asset CDN is required.
 
-> **Rendering correction:** the reported mostly-black scene was reproduced in production WebGPU and fixed at the first-frame submission boundary. [Before/after screenshots, root cause and console evidence](docs/g1-rendering-fix.md). Reload the production preview to load the rebuilt correction. No feature expansion was added.
+**PR2 is in progress.** The [original CodeVerse reference](docs/reference/README.md) remains the visual benchmark. City/character/vehicle fidelity is not accepted as reference quality. **Camera/building-edge shaking and occupied-player visibility remain owner-review acceptance issues**—automated checks do not close them. The owner handles gameplay recording/review; this repository does not store capture galleries or per-update reports.
 
-> **Latest connected-district revision:** [camera investigation, expansion measurements, latest evidence and limitations](docs/g2-connected-district.md). Eight surrounding parcels and connected streets; persistent single-owner camera. Includes ten current rendered views, retimed motion/route sequences and measured camera-state checks; software-browser test results and remaining art/hardware limits are documented in the report.
+## Run
 
-> **Previous detailed graphics revision:** [before/after screenshots, honest ratings and remaining defects](docs/g1-detailed-graphics.md). Curved stone/bronze facade with furnished interior depth, licensed textured character, revised planting/camera clearance and offline HDR lighting. No new gameplay systems. [Earlier visual revision](docs/g1-visual-overhaul.md) remains historical; this is not reference-level or AAA art acceptance.
-
-## Run locally
-
-Use Node **22.22.3** and npm **10.9.8** (tested toolchain). Compatible declared range: Node 22.12+ within 22.x. No backend, database, Docker, credentials, account or environment file is required. Runtime assets are already included: no Blender, asset-generator setup or external asset/CDN access is needed to play.
+Node **22.12+ within 22.x** (tested with 22.22.3), npm 10+.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite binds to `0.0.0.0` and permits the Arena HTTPS preview (`*.e2b.app`). Do not expose the development server directly to the public internet.
+Open `http://localhost:5173`. In Arena, use the **Website live preview** rather than your laptop's localhost. Servers bind to `0.0.0.0` and accept the Arena HTTPS preview host. Do not expose the development server directly to the public internet.
 
-### Windows production-build check (PowerShell)
-
-These are instructions to run yourself, **not an installation performed on your laptop**. Node/npm must already be available; installing tools is a separate owner decision.
-
-```powershell
-node --version
-npm.cmd --version
-npm.cmd ci
-npm.cmd run build
-npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
-```
-
-Open `http://localhost:4173` in current Chrome/Edge with hardware acceleration enabled. Keep the terminal open; Ctrl+C stops the server. Test `/`, `/?renderer=webgl2`, and (if supported) `/?renderer=webgpu`. For the live Arena preview, use its HTTPS URL rather than your laptop's localhost. See [G1 handoff](docs/g1-playable-handoff.md) for controls, checks and limitations.
-
-### Controls
-
-- **WASD / arrows:** camera-relative movement; **Shift:** run.
-- **Mouse drag:** orbit; **wheel:** zoom.
-- **E:** open/close location information when close to the blue entrance marker.
-- **Escape:** dismiss information or pause/resume; **R:** reset player/camera.
-- Losing window focus pauses movement; use Continue to resume.
-
-### Renderer modes
-
-| URL                      | Behavior                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `/` or `/?renderer=auto` | Prefer WebGPU; WebGL2 only after support/init failure, with reason displayed |
-| `/?renderer=webgpu`      | WebGPU only; visible failure, never silently switches                        |
-| `/?renderer=webgl2`      | WebGL2 only; never silently uses WebGL1                                      |
-
-WebGPU requires HTTPS or localhost, an available adapter and compatible browser/driver. Invalid choices fail visibly. The UI shows actual backend/loading/error state. A failed world asset load is an error, not a ready empty scene or a reason to silently switch backend.
-
-## Quality commands
+Production:
 
 ```sh
-npm run check
-# Browser setup only on an authorized development machine:
-npx playwright install --with-deps chromium
-npm run test:e2e
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4173
 ```
 
-`check` runs formatting, lint, TypeScript, unit tests and production build. Browser tests are separate. `npm run test:watch` watches unit tests. `npm run format` applies formatting. `npm run preview` serves an existing production build.
+On Windows PowerShell use `npm.cmd` instead of `npm` if script execution policy requires it. Use current Chrome/Edge with hardware acceleration enabled. WebGPU requires HTTPS or localhost and a compatible adapter/driver.
 
-For CI without a GPU, set `PLAYWRIGHT_SOFTWARE_RENDERING=1` for software smoke tests (**not performance proof**). `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` optionally selects an existing compatible Chromium. Normal runs use Playwright's managed browser. The browser suite includes real keyboard traversal, wall/boundary collision, ramp grounding, entrance information, pause/reset, renderer policy, resize/restart and context-loss checks.
+## Controls
 
-## Implementation and evidence
+| Action                             | Control                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Walk / run                         | WASD or arrows / hold Shift                                                                             |
+| Look / zoom                        | Mouse drag / wheel                                                                                      |
+| Interact / sit / stand / enter car | E                                                                                                       |
+| Drive                              | W/S accelerate/reverse, A/D steer, Space brake                                                          |
+| Driving camera                     | V cycles chase → close chase → cockpit; every entry starts in chase                                     |
+| Exit                               | E when stopped; requires a collision-free exit                                                          |
+| Full map / controls                | M / H; Escape closes the overlay                                                                        |
+| Navigate                           | Click the circular minimap; choose a destination or click a full-map street; Clear removes the waypoint |
+| Pause / reset                      | Escape / R                                                                                              |
 
-- [G1 early-playable handoff, known limitations and evidence](docs/g1-playable-handoff.md)
-- [Runtime asset notices](public/assets/README.md)
-- [Optional authoring/reproducibility](scripts/g1/README.md)
-- [Architecture and foundation decisions (historical)](docs/foundation.md)
-- [Official visual reference](docs/reference/README.md)
-- [Graphics validation and independent benchmark gate](docs/graphics-validation.md)
-- [Approved G1 scope and retained A1 history](docs/a1-closure-assessment-and-g1-plan.md)
+Menus and background focus loss suspend gameplay. Actual health drives the outer arc of the circular minimap: substantial vehicle impacts cause injury, safe rest slowly restores health, and R/recovery returns to the plaza. This is an exploration health system, not combat. The actual seated character remains enabled in occupied cars; the driving poses use sampled steering hand placements. Natural entry/exit and live foot IK are still unfinished.
 
-G1 implementation approval supersedes the old foundation-only hold; historical reports remain intact. Visual quality, repeatable authoring and physical Windows/GPU performance remain separate acceptance categories. There is no implemented city expansion, traffic/driving, NPC population, multiplayer, interiors, progression, economy or academy backend in this build.
+The first visit opens with a skippable in-world plaza camera move and Play / Settings / Controls / Exit menu. Play remembers that the opening was seen; subsequent visits go directly to gameplay (no saved world-position claim). Escape returns to the menu without moving the player. Settings includes a persisted daylight-exposure adjustment; Exit offers a safe tab-close screen because browsers do not permit a page to close a user-opened tab.
+
+## Living-city foundation
+
+The northern extension is connected to the shared road/map/streaming network and includes housing, a community hall, commercial centre, service location and marked parking. Approach a bench from its front for **E — Sit**, then E to stand; occupied seats are reserved across player/NPC users. Seating blends between authored skeleton poses, not motion-captured sit-down animation.
+
+The three real vehicle models have separate powertrain caps (hatch 140, SUV 190, sports concept 220km/h), mass/force/braking/grip/steering/wheelbase parameters and sprung ride-height presentation. These are gameplay specifications, not manufacturer claims or a full suspension physics solver. Traffic uses road-class limits and slower corner speeds, never the vehicle's top speed as a city cruising target. Functional signal phases share one clock with lane AI and curb-crossing checks. A marked fictional police SUV patrols under those same traffic rules; there is no crime/wanted/chase system.
+
+Population plans use district/activity density, activity time and an FPS-aware admission cap, with nearby spawning, far retirement and distance simulation tiers. Eight resident sources include distinct Rocketbox outfits and three individually verified Vinish older characters. Obstacle-tested sidewalk/crossing paths replace frontage-only pacing for streamed residents; role/time-based admission and dwell, conversation pauses, park bench approaches and a rig-specific authored phone-check pose are implemented. The 581 resident plans are logical plans, not 581 simultaneous rendered people; local admission remains performance-bounded. Full home/work schedules, natural gesture/facial animation, shops/building entry, buses and dynamic city-wide vehicle spawning remain unfinished.
+
+One supported owned-vehicle journey runs between two real Linden parking places: approach, pose-blended boarding, lane/signal driving, low-speed parking, checked alighting and continuation on foot. It is a bounded integration case, not a general destination/parking planner or polished door/entry animation. Other traffic remains a persistent routed fleet. Marked stationary parking is distributed along northern courts and the industrial service edge, including a police parking place. Car silhouettes/interiors still require replacement-quality art.
+
+The developed outer ring adds Alder Heights, Civic Heights, Oakridge, West Commons, Eastgate Business, Glassworks, Marina Gardens and Bayfront while retaining the central city. Housing, apartments, office/tower families, merchant arcades, workshops, six parks, 13 parking forecourts and eight additional traffic circuits share the physical road/map/collision network. Selected licensed cinema, hotel, farmhouse, kiosks and bus shelters are baked into parcel-owned chunks rather than layered over replacement buildings. This is a connected development milestone, not acceptance of whole-city composition, architectural variety, smooth streaming, visual quality or device FPS.
+
+## Graphics
+
+- `/` or `/?renderer=auto`: prefer WebGPU, fall back only after support/init failure.
+- `/?renderer=webgpu`: require WebGPU; visible error instead of silent fallback.
+- `/?renderer=webgl2`: require WebGL2, never WebGL1.
+- `?diagnostics=1` enables opt-in diagnostics; normal gameplay has no developer panel. H includes backend information and credits.
+
+No smoothness, laptop-FPS or reference-art acceptance claim follows from software-rendered tests. Traffic and pedestrian routing are limited, the world is finite, most interiors are facade depth rather than enterable rooms, and clothing/character art and original vehicles need more refinement. Multiplayer, economy and learning backend are not implemented.
+
+## Develop and test
+
+```sh
+npm run check           # formatting, lint, TypeScript, unit tests, production build
+npx playwright install --with-deps chromium  # once, on a development machine
+npm run test:e2e        # separate browser/controller tests
+```
+
+Browser tests use a text reporter and do not capture screenshots/traces by default. Temporary test output belongs in ignored `test-results/`. `CAPTURE_DEBUG=1` opts into temporary local screenshots; `PLAYWRIGHT_SOFTWARE_RENDERING=1` enables slow software smoke tests, not performance benchmarks. An existing Chromium may be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+
+## Repository
+
+- `src/app/`: immersive HUD, minimap, full map and navigation UI.
+- `src/game/`: shared city layout, rendering/streaming, movement, camera, vehicles, health and population; colocated unit tests.
+- `src/graphics/`: renderer policy, lifecycle and optional diagnostics.
+- `public/assets/world/`: active resident world, hero, vegetation, sky and lighting.
+- `public/assets/city/`: streamed districts, derived LODs, vehicles and additional characters.
+- `public/assets/licenses/`, `public/assets/provenance/`: required notices and pinned-source integrity records.
+- `assets/surfaces/`: original surface inputs for offline world/vegetation authoring; not copied into browser builds.
+- `scripts/art/`: reusable authoring recipes and one isolated, locked optional SDK. **Not needed to run/build the game.**
+- `tests/`: browser correctness/regression tests.
+- `docs/`: [technical architecture](docs/foundation.md), [original reference](docs/reference/README.md), and historical long-term plan. Current instructions supersede historical scope gates.
+
+[Asset credits and rights](public/assets/README.md) · [Optional art tools](scripts/art/README.md)
+
+Generated captures, logs, build output, raw downloaded FBX/TGA sources and caches do not belong in Git. Retired milestone reports and old asset versions remain recoverable from Git history rather than being shipped with the game.

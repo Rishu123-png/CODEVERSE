@@ -11,4 +11,15 @@ coverage/
 .DS_Store
 
 # Packaged, offline-baked HDR reflection asset (not a credentials file).
-!public/assets/g1/daylight-urban.env
+!public/assets/world/daylight.env
+
+# Local-only development outputs. Keep source assets and provenance in public/assets.
+artifacts/
+captures/
+docs/evidence/
+*.log
+*.webm
+*.mp4
+*.trace.zip
+__pycache__/
+*.pyc

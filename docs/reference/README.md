@@ -16,8 +16,8 @@
 - Premium PBR material response and cinematic lighting; controlled blue accents.
 - Realistic/stylized-realistic rendering, not low-poly or primitive placeholders.
 - High consistency of asset detail, palette, typography, and eventual HUD treatment.
-- Detailed characters/clothing and smooth third-person framing are future quality targets, **not authorization to implement character systems now**.
+- Detailed characters/clothing and smooth third-person framing remain quality targets.
 
 The store, map, chat, player progression, customization, vehicles, and crowds depicted here express the long-term vision. They must not be copied into a nonfunctional HUD or treated as current functionality.
 
-Every future graphics milestone must cite this reference, define which aspects it tests and which remain untested, supply real-time captures, and obtain review. Do not hide scene-quality gaps behind a static image, pre-rendered video, mock HUD, or selective camera view. Do not lower the visual standard without explaining the measured limitation and proposing a remedy for approval.
+Graphics acceptance is by the project owner through actual gameplay/video review against this reference. Tests do not establish visual quality. Do not substitute static images, pre-rendered video, mock HUD or selective evidence galleries for the actual playable world.

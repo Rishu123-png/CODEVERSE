@@ -12,13 +12,13 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list']],
   use: {
     browserName: 'chromium',
     baseURL: 'http://localhost:5173',
     viewport: { width: 1440, height: 900 },
-    screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    screenshot: process.env.CAPTURE_DEBUG === '1' ? 'only-on-failure' : 'off',
+    trace: process.env.CAPTURE_DEBUG === '1' ? 'retain-on-failure' : 'off',
     launchOptions: {
       executablePath,
       args: software

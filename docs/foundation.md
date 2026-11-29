@@ -1,82 +1,39 @@
-# Project foundation
+# Technical architecture
 
-Status: implemented within the approved Milestone 0 scope. Validation evidence and outstanding hardware checks are in [the milestone report](milestones.md).
+## Runtime
 
-## Scope and intent
+React `App` owns overlays and the compact HUD. `GraphicsViewport` owns renderer lifetime, canvas resize and teardown. `createRenderer` selects WebGPU/WebGL2 under explicit policy; `createGame` installs the actual scene and simulation. Assets and decoders are local. A failed required asset load is an error, never a ready empty world.
 
-CodeVerse is a PC-first browser game, not a conventional website containing a small 3D demo. The long-term vision includes a persistent social city and optional programming education. Milestone 0 establishes only the rendering and development foundation. There is no previous implementation in this checkout to reuse.
+Babylon is right handed, metres, +Y up, vehicle forward +Z. `cityLayout.ts` supplies district extents, road axes, parcels, decomposed building footprints and public amenity collision. `districtLayout.ts` retains the original eight civic parcels. Roads, maps, navigation, streaming bounds and movement share these coordinates. Facade details must remain within their parcel bounds; do not enlarge buildings into retained civic parcels or roads.
 
-The sole visual target is the [official concept reference](reference/README.md). This foundation's empty viewport is deliberately not a substitute for that target.
+`worldStreaming.ts` keeps connective roads/landmark resident, loads facade-bearing far LODs, and serially loads/evicts district detail with hysteresis. The packaged meshopt decoder is configured before loading the resident compressed core. LODs preserve authored silhouettes rather than replacing nearby architecture with blank blocks. Collision data remains resident independently of render streaming.
 
-## Architecture
+## Simulation and camera ownership
 
-```text
-React application shell (loading / ready / error UI)
-  └─ GraphicsViewport lifecycle adapter
-       └─ createRenderer (engine/canvas ownership, resize, loop, teardown)
-            ├─ rendererPolicy (automatic selection / forced backend semantics)
-            └─ createScene (neutral clear color + required inactive-input camera)
-```
+One update runs in `onBeforeAnimationsObservable`, before Babylon samples animation/camera state. Movement uses bounded planar integration and swept collision. Vehicle motion uses a swept bicycle model; impacts can affect player health. Overlays, pause and focus loss suppress gameplay input. `PlayerVitals` advances only while gameplay is active; repeated contacts have an injury cooldown and safe recovery is simulation-time based.
 
-- TypeScript strict mode throughout; no application framework beyond React/Vite.
-- React owns UI state and the host element. It mounts an imperative renderer session through one effect and aborts/disposes it on cleanup.
-- Babylon owns the scene, canvas, engine, render loop, camera, GPU resources, resize observer, and loss listeners. Babylon objects are not placed into React state.
-- UI changes occur for status transitions, not on every rendered frame. Buffer dimensions are written to a diagnostic DOM attribute on resize; there is no per-frame React update or FPS claim.
-- `AbortSignal` prevents late async initialization from reviving an unmounted session. Successful late resources are disposed; partially created engines/canvases are cleaned on failure. Browser driver operations themselves are not abortable; cleanup runs when their pending promise settles.
-- React StrictMode stays enabled to expose effect-cleanup errors. Engine disposal is idempotent at the session boundary.
-- Each backend attempt uses a fresh canvas: WebGPU/WebGL context types cannot safely be interchanged on a previously bound canvas.
-- An initial scene render is attempted before reporting ready. Ready means initialization, not visual or performance acceptance.
-- Context/device loss stops the application render loop and surfaces a reload action. WebGL automatic restoration is disabled. Babylon may attempt internal WebGPU recovery, but the application does not resume or claim recovery; a reload is the supported restart path. Physical-device loss remains a hardware validation item.
+`StableCameraRig` owns on-foot yaw, pitch, follow target and arm length. `DrivingCamera` owns elevated chase, close chase and rigid driver-eye cockpit views; V changes modes and entry resets to chase. `vehicleProfiles.ts` keeps camera eyes, seat hardpoints and physical hull dimensions separate. Native ArcRotate input is detached and its distance ceiling is removed so it cannot clamp a cinematic/driving pose after the rig commits it. `commitCameraPose` commits one pose/view before render consumers use it. Scene/foliage/other-vehicle collision remains active; only the occupied vehicle is excluded. Vehicle clearance volumes rotate with their actual yaw. MSAA on the offscreen colour target complements final FXAA; canvas antialiasing alone does not survive the postprocessing chain. This is a spatial-aliasing mitigation, **not proof that owner-visible shaking is fixed**.
 
-## Backend selection
+`vehicleCollision.ts` uses oriented separating-axis body contact against unpadded world solids and other cars, and circle/hull pedestrian contact. Walker navigation clearance is not a vehicle collider. Pedestrians attempt a free-ground lateral evade for approaching cars; actual body contact remains blocking.
 
-1. Parse the explicit `renderer` URL parameter; unknown values are errors.
-2. Automatic mode attempts WebGPU, including secure-context and support checks, then actual engine initialization.
-3. On failure, dispose partial resources and attempt WebGL2; retain the original reason.
-4. Forced mode attempts exactly one backend. It must never silently fall back.
-5. A WebGL2 context is requested explicitly, preventing Babylon's WebGL1 fallback.
-6. Both unavailable backends produce an actionable failure state.
+The player mesh/skeleton is never replaced with an invisible proxy when driving. It follows model-specific local seat hardpoints rotated into world space. `Sit` and `SitUrban` contain nine constrained steering samples, held/scrubbed with the steering input rather than looping. `SitBench` remains static. The actual steering wheel pivots respond too. In cockpit view only the local head/hair meshes are hidden to avoid seeing inside the skull; the body remains enabled. Entry/exit still need animation and owner visual review; no live hand/foot IK is claimed.
 
-The renderer session is dynamically imported so the branded loading shell can appear while engine code downloads. Within that chunk, WebGL2 and scene code are statically linked; WebGPU is a further dynamic import. Babylon's stock side-effect registrations remain in place for correctness; no premature custom engine build is introduced. The production bundle currently emits a size warning; see the milestone report. No application scene assets or external font requests are made. This empty scene uses native clear operations; future GLSL translation/asset decoding dependencies must be explicitly self-hosted and tested as part of the benchmark pipeline rather than depending on an unreviewed CDN.
+## Living-city systems
 
-## Folder ownership
+`vehicleSpecs.ts` owns SI-unit mass, power/brake forces, distinct speed ceilings, steering response/limits, grip and suspension presentation. `stepCar` consumes those values using swept physical contact; the AI cannot bypass the collision solver. Chassis ride height follows a bounded spring and the occupied seat/camera follows that same rendered height.
 
-```text
-src/app/                   React shell and UI styles
-src/graphics/              Engine policy, renderer, empty scene, lifecycle adapter
-src/graphics/*.test.ts     Policy, lifecycle, and scene-contract tests
-tests/                     Real Chromium browser smoke tests
-docs/reference/            Unmodified user-supplied official concept
-docs/evidence/             Small, actual browser captures for this milestone
-.github/workflows/ci.yml   Quality/build/browser-check definition
-```
+`traffic.ts` generates tangent lane circuits from real junctions, including intermediate junction stop approaches. A coordinated 58-second signal cycle contains yellow, all-red and a protected pedestrian phase. Stop approaches are distinct from curve samples so the front bumper holds behind the painted line and phase changes do not freeze a turning car mid-junction. Yellow uses a latched comfortable-braking dilemma-zone decision. `trafficInfrastructure.ts` leases instanced close-range lamps; batched poles, housings, stop lines and crossings are authored with the same layout. AI desired speed comes from road class, corners, signals and headway, separately from physical contact. Route circuits are still a bounded foundation, not general city-wide trip planning or deadlock-proof junction reservation. A physically stalled, non-signal/non-queue agent can briefly reverse with a clear rear; actual swept collision still owns every recovery step. This is bounded back-off, not a general deadlock solver. Traffic vehicles/drivers remain a finite persistent fleet with distance simulation/render LOD, not arbitrary traffic spawning.
 
-Root configuration provides strict TypeScript, Vite, ESLint, Prettier, Vitest, and Playwright. Dependency versions are resolved by `package-lock.json`; use `npm ci` for reproducibility. Build output, downloaded browser binaries, reports, caches, and transient test artifacts are ignored.
+`interactions.ts` resolves reusable contextual providers and shares seat reservations between NPCs and the player. Player seating owns position/yaw transitions and collision-tested stand exits. Directional seats require the player to face the selected seat, rather than letting a nearby occupied bench behind them mask the intended target. NPC seats are released outside the visible seating radius and on actor disposal. Development-only interaction diagnostics include the selected seat ID and owner. `population.ts` creates stable district resident/destination plans; `cityLife` leases the nearby render instances, retires distant dynamic residents, and holds far simulation. Runtime NPC cloning must use parentless template assets: never dynamically clone the now-player-parented hero container. Sitting is a reserved activity with dwell/release; shop/commute labels currently select footpath/dwell behaviour, not a completed daily schedule or enterable shop system. `commuter.ts` owns one explicit resident/car/parking journey and exclusive destination leasing; cityLife drives its actual loaded walking body, seated driver, car controller and safe exit. It reuses traffic lane/signal logic; final parking applies the handbrake before alighting. Only that supported pair of car parks is connected to this journey, not arbitrary parking destinations.
 
-## Dependencies and deferred decisions
+## Authoring and maintenance
 
-| Dependency                                                            | Purpose                                                |
-| --------------------------------------------------------------------- | ------------------------------------------------------ |
-| `react`, `react-dom`                                                  | Application shell and UI lifecycle                     |
-| `@babylonjs/core`                                                     | Rendering engines, scene, non-interactive camera       |
-| `typescript`, `@types/*`                                              | Strict typing and toolchain/React declarations         |
-| `vite`, `@vitejs/plugin-react`                                        | Development server, React refresh, production bundling |
-| `vitest`                                                              | Policy/lifecycle/empty-scene unit tests                |
-| `@playwright/test`                                                    | Real-browser smoke tests and screenshots               |
-| `eslint`, `@eslint/js`, `typescript-eslint`                           | JS/TS static checks                                    |
-| `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals` | React lifecycle/refresh checks and environment globals |
-| `prettier`                                                            | Consistent source/documentation formatting             |
+The current city recipe is `scripts/art/build-city.mjs`; architecture families, towers, streets and public realm are split into adjacent modules. Shared TypeScript coordinates are imported by the offline builder. Near positions retain sufficient precision; resident ground uses float32 positions to avoid quantizing centimetre offsets across a city-wide batch. Do not introduce coplanar duplicate paving, nested full-height facade shells or repeated overlapping columns.
 
-Node.js is the development toolchain only at this stage. Colyseus, PostgreSQL, backend services, Monaco, GLB loaders, texture decoders, physics, game state stores, and multiplayer code are not installed or scaffolded. Future GLB/glTF support will use Babylon-compatible loaders only when a real approved asset needs them.
+Run authoring tools separately from the game; see `scripts/art/README.md`. Never overwrite runtime GLBs or rebuild production assets while a browser test is loading them. Run `validate-assets.mjs` after asset changes. Required upstream legal notices and source provenance must remain with their assets.
 
-No monorepo, empty packages, general-purpose game framework, or speculative service interfaces are introduced.
+Tests cover renderer policy/lifetime, camera math, collision, routing, vehicle integration, health and asset compatibility. They are correctness checks, not graphics acceptance. Browser tests use native input and explicitly labelled controller positioning to isolate vehicle/camera integration; neither is visual or normal-speed performance acceptance.
 
-## Quality process
+Generated artifacts belong in `.cache/`, `test-results/` or `artifacts/`, all ignored. Do not restore evidence folders, repeated progress reports, old GLB versions or downloaded raw source archives to Git. The project owner supplies gameplay videos for visual acceptance against the original reference.
 
-1. Obtain approval for the milestone's scope and acceptance criteria.
-2. Implement the smallest coherent change, preserving working code unless a replacement is justified.
-3. Run formatting, lint, strict types, unit tests, production build, then browser tests.
-4. Inspect the screenshots; distinguish test-double checks, software-renderer checks, and physical-GPU validation.
-5. Report exact results and limitations; keep the next milestone gated.
-
-GitHub Actions describes the same quality pipeline on Linux, including Playwright browser setup and retained browser artifacts. Local execution does not imply that a remote GitHub Actions run has occurred. No remote CI run is claimed by this milestone.
+Static city/streamed architecture freezes its world matrix after placement. Parked and moving vehicle render roots both retire with distance hysteresis while their physical/AI state stays resident; the occupied car is always retained. `CityTexturePool` shares only byte-verified identical authored surface/sign images across the resident core, district detail and LODs, retaining their full resolution. Babylon normally renames a texture after its material/slot; use the glTF image identity on `InternalTexture.label` and sampler/UV/colour-space state, not that display name. Promoted textures belong to the scene lifetime, not a retired district container; do not dispose them when evicting a chunk. Population admission responds to the engine-smoothed FPS; it does not delete visible people or lower nearby mesh/texture quality on a frame spike. Skeleton animation time is scaled to the same capped simulation interval as movement/camera. Public-realm aprons own their ground surface: do not restore the former full-parcel forecourt slab at the identical height, which overlapped them and caused real z-fighting. These are targeted rendering/timing corrections, not closure of owner-reported camera shaking or proof of physical-device performance.

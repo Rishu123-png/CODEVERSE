@@ -1,7 +1,7 @@
 {
   "name": "codeverse",
   "version": "0.0.0",
-  "description": "CodeVerse G1 — early playable plaza",
+  "description": "CodeVerse — connected playable browser city",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",

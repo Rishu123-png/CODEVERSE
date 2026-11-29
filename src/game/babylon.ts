@@ -1,7 +1,7 @@
 // Deliberately avoid the core barrel: keep optional engine/audio/XR systems out.
 export { Scene } from '@babylonjs/core/scene';
 export { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-export { Vector3 } from '@babylonjs/core/Maths/math.vector';
+export { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 export { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 export { Scalar } from '@babylonjs/core/Maths/math.scalar';
 export { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -33,3 +33,5 @@ import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent';
 import '@babylonjs/core/Engines/Extensions/engine.multiRender';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender';
 export { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess';
+
+export type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';

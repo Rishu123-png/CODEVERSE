@@ -1,0 +1,14 @@
+{
+  "sourceGitBlob": "c0f38c989a78cc4ba63253b5338705e0afb0142f",
+  "sourceSHA256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+  "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/CarConcept",
+  "copyright": "2024 Darmstadt Graphics Group GmbH",
+  "author": "Eric Chadwick (model and textures); original by Unity Fan",
+  "license": "CC-BY-4.0 derivative; see ../licenses/car-concept-CC-BY-4.0.txt and car-concept-source.md",
+  "modifications": "Textures capped at 512px, geometry quantized. Screen-space transmission replaced with transparent dielectric PBR glazing for WebGPU compatibility. No endorsement implied.",
+  "bytes": 7240400,
+  "bounds": {
+    "min": [-1.2714135208765978, -0.00024612235556553674, -1.9402775690957728],
+    "max": [1.2709209933627008, 1.1486407670950138, 2.417178955813965]
+  }
+}

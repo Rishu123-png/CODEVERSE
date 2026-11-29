@@ -35,6 +35,17 @@ describe('finite camera-arm foliage clearance', () => {
       ]),
     ).toBe(10);
   });
+  it('rotates other-car clearance with vehicle yaw instead of a fixed Z ellipsoid', () => {
+    const car = {
+      center: { x: 1.8, y: 2, z: 5 },
+      radius: { x: 0.5, y: 0.8, z: 2 },
+      yaw: 0,
+    };
+    expect(canopyClearance(origin, end, [car], 0)).toBe(10);
+    expect(
+      canopyClearance(origin, end, [{ ...car, yaw: Math.PI / 2 }], 0),
+    ).toBeLessThan(5);
+  });
   it('is finite at zero length and when the target is already within a crown', () => {
     expect(canopyClearance(origin, origin, [crown])).toBe(0);
     expect(canopyClearance(crown.center, end, [crown])).toBe(4);

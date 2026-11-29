@@ -1,6 +1,23 @@
 import { captureFrame } from './captureFrame';
 import { expect, test } from '@playwright/test';
 
+// Software correctness checks need not rasterize 1.3M pixels per frame. Keep
+// normal hardware runs at the original resolution and verify resize in both.
+const software = process.env.PLAYWRIGHT_SOFTWARE_RENDERING === '1';
+const initialSize = software
+  ? { width: 384, height: 288 }
+  : { width: 1440, height: 900 };
+const resized = software
+  ? { width: 320, height: 240 }
+  : { width: 1280, height: 720 };
+test.use({ viewport: initialSize });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('codeverse:visited', '1'),
+  );
+});
+
 // These overrides exercise explicit capability failure paths; they do not
 // simulate a successful WebGPU adapter or count as hardware validation.
 const disableWebGPU = () => {
@@ -23,18 +40,24 @@ test('forced WebGL2 initializes under StrictMode, resizes and restarts cleanly',
   await expect(page.locator('canvas')).toHaveCount(1);
   await expect(page.getByTestId('graphics-viewport')).toHaveAttribute(
     'data-buffer-size',
-    '1440×900',
+    `${initialSize.width}×${initialSize.height}`,
   );
-  await expect(page.locator('canvas')).toHaveJSProperty('width', 1440);
-  await expect(page.locator('canvas')).toHaveJSProperty('height', 900);
+  await expect(page.locator('canvas')).toHaveJSProperty(
+    'width',
+    initialSize.width,
+  );
+  await expect(page.locator('canvas')).toHaveJSProperty(
+    'height',
+    initialSize.height,
+  );
   await captureFrame(page, {
     timeout: 120_000,
     path: 'test-results/foundation-ready.png',
   });
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(resized);
   await expect(page.getByTestId('graphics-viewport')).toHaveAttribute(
     'data-buffer-size',
-    '1280×720',
+    `${resized.width}×${resized.height}`,
   );
   await page.reload();
   await expect(page.getByTestId('active-backend')).toHaveText('WebGL2');

@@ -6,6 +6,8 @@ export async function captureFrame(
   page: Page,
   options: Parameters<Page['screenshot']>[0],
 ) {
+  // Optional local debugging only. Normal functional tests do not make galleries.
+  if (process.env.CAPTURE_DEBUG !== '1') return;
   const paused = process.env.PLAYWRIGHT_SOFTWARE_RENDERING === '1';
   if (paused)
     await page.evaluate(() => {
