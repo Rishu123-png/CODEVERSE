@@ -5,9 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  foundation:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,16 +16,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+  browser:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        suite: [foundation, playable, livingCity, cityExpansion]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npx playwright test tests/${{ matrix.suite }}.spec.ts
         env:
           PLAYWRIGHT_SOFTWARE_RENDERING: '1'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: codeverse-browser-evidence
-          path: |
-            playwright-report/
-            test-results/
-            docs/evidence/g1/
-          retention-days: 14
+          name: browser-test-results-${{ matrix.suite }}
+          path: test-results/
+          retention-days: 7
