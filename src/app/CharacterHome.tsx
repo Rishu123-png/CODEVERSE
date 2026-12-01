@@ -1,8 +1,14 @@
+import {
+  readPlayerIdentity,
+  savePlayerIdentity,
+  playerName,
+} from '../game/playerIdentity';
 import { useEffect, useRef, useState } from 'react';
 import {
   CHARACTER_OUTFITS,
   characterCommand,
   readAppearance,
+  validateAppearance,
   type CharacterAppearance,
   type CharacterId,
   type CharacterReply,
@@ -15,12 +21,15 @@ export function CharacterHome({
   onClose: (confirmed?: boolean) => void;
   firstVisit: boolean;
 }) {
+  const [name, setName] = useState(() => readPlayerIdentity().name);
   const [appearance, setAppearance] =
     useState<CharacterAppearance>(readAppearance);
   const [busy, setBusy] = useState(true),
     [error, setError] = useState(''),
     [message, setMessage] = useState('Preparing your fitting room…');
-  const [category, setCategory] = useState<'outfits' | 'headwear'>('outfits');
+  const [category, setCategory] = useState<
+    'outfits' | 'headwear' | 'upper' | 'lower' | 'shoes' | 'accessories'
+  >('outfits');
   const id = useRef(0),
     closeAfter = useRef(false),
     dialog = useRef<HTMLElement>(null);
@@ -80,7 +89,8 @@ export function CharacterHome({
     window.addEventListener('keydown', keyboard, true);
     return () => window.removeEventListener('keydown', keyboard, true);
   }, [busy, onClose]);
-  const preview = (next: CharacterAppearance) => {
+  const preview = (value: CharacterAppearance) => {
+    const next = validateAppearance(value);
     setAppearance(next);
     setBusy(true);
     setError('');
@@ -92,6 +102,14 @@ export function CharacterHome({
     });
   };
   const save = (exit: boolean) => {
+    if (!savePlayerIdentity(name)) {
+      setError(
+        'Your profile could not be saved. Check browser storage and retry.',
+      );
+      return;
+    }
+    setName(playerName(name));
+    window.dispatchEvent(new Event('codeverse:player-identity'));
     setBusy(true);
     setError('');
     closeAfter.current = exit;
@@ -102,8 +120,8 @@ export function CharacterHome({
   )!.character;
   const selectCharacter = (next: CharacterId) =>
     preview({
+      ...appearance,
       outfit: next === 'male' ? 'male-default' : 'female-default',
-      cap: appearance.cap,
     });
   return (
     <section
@@ -129,6 +147,19 @@ export function CharacterHome({
         aria-label="Live character preview. Drag the character to rotate; scroll to zoom."
       />
       <aside className="wardrobe-panel">
+        <label className="player-name-field">
+          <small>PLAYER / LOCAL PROFILE</small>
+          <span>Player name</span>
+          <input
+            aria-label="Player name"
+            maxLength={64}
+            value={name}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="off"
+          />
+          <small>Saved with this browser · distinct from city residents</small>
+        </label>
         <small>01 / CHARACTER</small>
         <div className="character-options">
           {(['male', 'female'] as const).map((c) => (
@@ -158,6 +189,24 @@ export function CharacterHome({
             Headwear
           </button>
         </nav>
+        <nav className="wardrobe-tabs" aria-label="Fitted garment categories">
+          {(['upper', 'lower', 'shoes', 'accessories'] as const).map((k) => (
+            <button
+              key={k}
+              aria-pressed={category === k}
+              onClick={() => setCategory(k)}
+            >
+              {
+                {
+                  upper: 'Upper body',
+                  lower: 'Lower body',
+                  shoes: 'Shoes',
+                  accessories: 'Accessories',
+                }[k]
+              }
+            </button>
+          ))}
+        </nav>
         <div className="outfit-grid">
           {category === 'outfits' ? (
             CHARACTER_OUTFITS.filter((o) => o.character === character).map(
@@ -176,7 +225,7 @@ export function CharacterHome({
                 </button>
               ),
             )
-          ) : (
+          ) : category === 'headwear' ? (
             <>
               <button
                 disabled={busy}
@@ -196,12 +245,106 @@ export function CharacterHome({
                 <span>vinish.dev · CC BY 4.0</span>
               </button>
             </>
+          ) : appearance.outfit !== 'male-default' &&
+            appearance.outfit !== 'female-default' ? (
+            <p>
+              Fitted separates are currently verified for City casual and Belted
+              city jacket only. Choose one of those bodies first.
+            </p>
+          ) : (
+            <>
+              <button
+                disabled={busy}
+                aria-pressed={
+                  !{
+                    upper: appearance.upper,
+                    lower: appearance.lower,
+                    shoes: appearance.shoes,
+                    accessories: appearance.glasses,
+                  }[category]
+                }
+                onClick={() =>
+                  preview({
+                    ...appearance,
+                    ...{
+                      upper: { upper: undefined },
+                      lower: {
+                        lower: undefined,
+                        ...(appearance.outfit === 'female-default'
+                          ? { shoes: undefined }
+                          : {}),
+                      },
+                      shoes: { shoes: undefined },
+                      accessories: { glasses: undefined },
+                    }[category],
+                  })
+                }
+              >
+                <strong>
+                  {category === 'accessories'
+                    ? 'No glasses'
+                    : 'Original ' +
+                      { upper: 'jacket', lower: 'trousers', shoes: 'footwear' }[
+                        category
+                      ]}
+                </strong>
+                <span>Unequip this fitted layer</span>
+              </button>
+              <button
+                disabled={busy}
+                aria-pressed={
+                  !!{
+                    upper: appearance.upper,
+                    lower: appearance.lower,
+                    shoes: appearance.shoes,
+                    accessories: appearance.glasses,
+                  }[category]
+                }
+                onClick={() =>
+                  preview({
+                    ...appearance,
+                    ...(
+                      {
+                        upper: { upper: 'utility-vest' },
+                        lower: { lower: 'cargo' },
+                        shoes: {
+                          shoes: 'chelsea',
+                          ...(appearance.outfit === 'female-default'
+                            ? { lower: 'cargo' as const }
+                            : {}),
+                        },
+                        accessories: { glasses: true },
+                      } as const
+                    )[category],
+                  })
+                }
+              >
+                <strong>
+                  {
+                    {
+                      upper: 'Utility gilet',
+                      lower: 'Fitted cargo trousers',
+                      shoes: 'Chelsea boots',
+                      accessories: 'Smart glasses',
+                    }[category]
+                  }
+                </strong>
+                <span>
+                  {category === 'upper'
+                    ? 'Original CodeVerse · skinned outer layer'
+                    : category === 'shoes' &&
+                        appearance.outfit === 'female-default'
+                      ? 'vinish.dev · pairs with cargo trousers to cover original boot shaft'
+                      : 'vinish.dev · CC BY 4.0 · body-specific fit'}
+                </span>
+              </button>
+            </>
           )}
         </div>
         <p className="wardrobe-limit">
-          These are complete fitted outfits, including footwear. Independent
-          tops, shoes, hair and swimwear are not yet compatible and are not
-          offered as working items.
+          Separates are fitted to the two default bodies, not universally
+          interchangeable. Unequipping returns the original clothed body. Hair
+          swaps and swimwear remain unavailable.
         </p>
         <button
           disabled={busy}

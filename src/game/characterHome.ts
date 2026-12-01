@@ -19,11 +19,25 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
     materials.push(m);
     return m;
   };
-  const stone = mat('limestone', '#b1a28d', 0.7),
+  const stone = mat('limestone', '#a59c8c', 0.7),
     wood = mat('smoked oak', '#302c29', 0.65),
     fabric = mat('woven upholstery', '#606b67', 0.94),
     metal = mat('brushed brass', '#96815a', 0.32, 0.72),
-    panel = mat('warm plaster', '#c0b6a4', 0.84);
+    panel = mat('warm plaster', '#404d53', 0.84);
+  if (typeof document !== 'undefined') {
+    stone.albedoTexture = new B.Texture(
+      '/assets/characters/studio-stone.jpg',
+      scene,
+    );
+    (stone.albedoTexture as B.Texture).uScale = 8;
+    (stone.albedoTexture as B.Texture).vScale = 8;
+    wood.albedoTexture = new B.Texture(
+      '/assets/characters/studio-oak.jpg',
+      scene,
+    );
+    (wood.albedoTexture as B.Texture).uScale = 2;
+    (wood.albedoTexture as B.Texture).vScale = 4;
+  }
   const box = (
     name: string,
     x: number,
@@ -39,7 +53,11 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
       { width: w, height: h, depth: d },
       scene,
     );
-    mesh.position.set(x, y, -z);
+    mesh.position.set(
+      x,
+      y,
+      -(name === 'floor' || name === 'rug' ? z : z + 2.8),
+    );
     mesh.parent = root;
     mesh.material = m;
     mesh.layerMask = HOME_LAYER;
@@ -47,8 +65,10 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
     mesh.receiveShadows = true;
     return mesh;
   };
-  box('floor', 0, -0.09, 0, 12, 0.16, 10, stone);
-  box('rear wall', 0, 2, 2.7, 12, 4, 0.14, panel);
+  box('floor', 0, -0.09, 0, 18, 0.16, 20, stone);
+  box('rear wall', 0, 2, 5.7, 14, 4, 0.14, panel);
+  // Keep every opaque wall beyond the maximum orbit radius.
+  box('backdrop recess', 0, 1.65, 5.55, 3.8, 3.1, 0.12, wood);
   box('wardrobe backing', -2.6, 1.5, 2.48, 2.3, 3, 0.2, wood);
   for (let x = -3.65; x < -1.4; x += 0.18)
     box('oak slat', x, 1.5, 2.32, 0.07, 3, 0.09, wood);
@@ -87,7 +107,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
   camera.layerMask = HOME_LAYER;
   camera.minZ = 0.05;
   camera.lowerRadiusLimit = 2;
-  camera.upperRadiusLimit = 5;
+  camera.upperRadiusLimit = 3.9;
   camera.lowerBetaLimit = 0.65;
   camera.upperBetaLimit = 1.6;
   camera.fov = 0.64;
@@ -98,7 +118,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
     new B.Vector3(0, 1, 1),
     scene,
   );
-  ambient.intensity = 0.65;
+  ambient.intensity = 0.42;
   ambient.groundColor = B.Color3.FromHexString('#655a50');
   ambient.includeOnlyWithLayerMask = HOME_LAYER;
   const key = new B.DirectionalLight(
@@ -107,9 +127,22 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
     scene,
   );
   key.position.set(2, 4, 3);
-  key.intensity = 1.3;
+  key.intensity = 1.8;
   key.diffuse = B.Color3.FromHexString('#fff1dd');
   key.includeOnlyWithLayerMask = HOME_LAYER;
+  const rim = new B.DirectionalLight(
+    'home cool rim',
+    new B.Vector3(0.6, -0.35, 1),
+    scene,
+  );
+  rim.diffuse = B.Color3.FromHexString('#aac9df');
+  rim.intensity = 0.85;
+  rim.includeOnlyWithLayerMask = HOME_LAYER;
+  const cove = mat('cove diffuser', '#dfccb0', 0.6);
+  cove.emissiveColor = B.Color3.FromHexString('#edc995').scale(0.7);
+  for (const x of [-2.2, 2.2])
+    box('vertical light seam', x, 1.7, 2.52, 0.025, 2.9, 0.03, cove);
+  box('cove light', 0, 3.48, 2.4, 8.5, 0.035, 0.06, cove);
   const shadow = new B.ShadowGenerator(1024, key);
   shadow.usePercentageCloserFiltering = true;
   shadow.bias = 0.0003;
@@ -134,6 +167,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
   root.setEnabled(false);
   ambient.setEnabled(false);
   key.setEnabled(false);
+  rim.setEnabled(false);
   return {
     root,
     camera,
@@ -142,7 +176,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
       if (previous) return;
       previous = scene.activeCamera;
       for (const light of scene.lights)
-        if (light !== ambient && light !== key) {
+        if (light !== ambient && light !== key && light !== rim) {
           excluded.set(light as B.DirectionalLight, {
             mask: light.excludeWithLayerMask,
             enabled: light.isEnabled(),
@@ -154,6 +188,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
       root.setEnabled(true);
       ambient.setEnabled(true);
       key.setEnabled(true);
+      rim.setEnabled(true);
       scene.activeCamera = camera;
       camera.attachControl(canvas, true);
     },
@@ -165,6 +200,7 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
       root.setEnabled(false);
       ambient.setEnabled(false);
       key.setEnabled(false);
+      rim.setEnabled(false);
       if (previous) scene.activeCamera = previous;
       previous = null;
       for (const [light, saved] of excluded) {
@@ -180,8 +216,9 @@ export function createCharacterHome(scene: B.Scene, canvas: HTMLCanvasElement) {
       camera.dispose();
       ambient.dispose();
       key.dispose();
+      rim.dispose();
       root.dispose();
-      materials.forEach((m) => m.dispose());
+      materials.forEach((m) => m.dispose(false, true));
     },
   };
 }

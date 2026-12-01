@@ -1,3 +1,4 @@
+import { enterCity } from './enterCity';
 import { expect, test } from '@playwright/test';
 
 // Loaded-scene integration, deliberately separate from normal-time gameplay,
@@ -15,6 +16,7 @@ test('bench identity and accelerated loaded-controller ownership trip', async ({
     localStorage.setItem('codeverse:visited', '1'),
   );
   await page.goto('/?renderer=webgl2&renderAudit=1');
+  await enterCity(page);
   await page.waitForFunction(
     () => !!window.__CODEVERSE__ && !!window.__renderScene,
   );
@@ -44,7 +46,11 @@ test('bench identity and accelerated loaded-controller ownership trip', async ({
     p.position.set(-16, 0, 38.4);
     p.rotation.y = 0;
   });
-  await page.waitForFunction(() => !window.__CODEVERSE__!.interactionLabel);
+  // Other valid providers (for example residents) may be in range; the
+  // backwards-facing seat itself must not be offered.
+  await page.waitForFunction(
+    () => window.__CODEVERSE__!.interactionTarget?.id !== 'bench-11',
+  );
   await page.evaluate(
     () =>
       (window.__renderScene!.getTransformNodeByName(

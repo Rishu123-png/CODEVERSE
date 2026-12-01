@@ -1,5 +1,5 @@
-/** Only complete, verified Rocketbox outfits and one rigid head accessory.
- * Bodies are fused: do not advertise independently swappable shoes or tops. */
+/** Complete Rocketbox outfits plus bounded, body-specific fitted garment modules.
+ * Unverified body combinations are normalized out, never silently cross-fitted. */
 export const CHARACTER_OUTFITS = [
   {
     id: 'male-default',
@@ -39,6 +39,10 @@ export type CharacterId = 'male' | 'female';
 export interface CharacterAppearance {
   outfit: OutfitId;
   cap: boolean;
+  upper?: 'utility-vest';
+  lower?: 'cargo';
+  shoes?: 'chelsea';
+  glasses?: boolean;
 }
 export const DEFAULT_APPEARANCE: CharacterAppearance = {
   outfit: 'male-default',
@@ -48,11 +52,22 @@ export const APPEARANCE_KEY = 'codeverse:character:v1';
 export function validateAppearance(value: unknown): CharacterAppearance {
   if (!value || typeof value !== 'object') return { ...DEFAULT_APPEARANCE };
   const v = value as Record<string, unknown>;
+  const fitted = v.outfit === 'male-default' || v.outfit === 'female-default';
   return {
     outfit: CHARACTER_OUTFITS.some((o) => o.id === v.outfit)
       ? (v.outfit as OutfitId)
       : DEFAULT_APPEARANCE.outfit,
     cap: v.cap === true,
+    ...(fitted && v.upper === 'utility-vest'
+      ? { upper: 'utility-vest' as const }
+      : {}),
+    ...(fitted && v.lower === 'cargo' ? { lower: 'cargo' as const } : {}),
+    ...(fitted &&
+    v.shoes === 'chelsea' &&
+    (v.outfit === 'male-default' || v.lower === 'cargo')
+      ? { shoes: 'chelsea' as const }
+      : {}),
+    ...(fitted && v.glasses === true ? { glasses: true } : {}),
   };
 }
 export function readAppearance(): CharacterAppearance {

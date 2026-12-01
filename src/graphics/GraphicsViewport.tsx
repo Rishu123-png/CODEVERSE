@@ -21,6 +21,8 @@ export function GraphicsViewport({
     const fail = (message: string) => {
       failed = true;
       if (!controller.signal.aborted) onStatus({ phase: 'error', message });
+      dispose?.();
+      controller.abort();
     };
     void (async () => {
       try {
@@ -40,7 +42,7 @@ export function GraphicsViewport({
           },
           () =>
             fail(
-              'The graphics device or context was lost. Reload to initialize a new session.',
+              'The graphics device or context was lost. Retry to initialize a clean session.',
             ),
         );
         dispose = session.dispose;

@@ -47,3 +47,29 @@ it('round-trips outfits and survives malformed/blocked storage', () => {
   expect(readAppearance()).toEqual(DEFAULT_APPEARANCE);
   expect(saveAppearance(DEFAULT_APPEARANCE)).toBe(false);
 });
+
+it('only preserves body-specific fitted combinations, including female shoe coverage', () => {
+  const fitted = {
+    outfit: 'female-default',
+    cap: true,
+    upper: 'utility-vest',
+    lower: 'cargo',
+    shoes: 'chelsea',
+    glasses: true,
+  };
+  expect(validateAppearance(fitted)).toEqual(fitted);
+  expect(validateAppearance({ ...fitted, outfit: 'female-office' })).toEqual({
+    outfit: 'female-office',
+    cap: true,
+  });
+  expect(
+    validateAppearance({ ...fitted, lower: undefined }).shoes,
+  ).toBeUndefined();
+  expect(
+    validateAppearance({ ...fitted, outfit: 'male-default', lower: undefined })
+      .shoes,
+  ).toBe('chelsea');
+  expect(
+    validateAppearance({ ...fitted, upper: 'unrigged-shirt' }).upper,
+  ).toBeUndefined();
+});

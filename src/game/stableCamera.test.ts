@@ -57,3 +57,16 @@ describe('single-owner persistent orbit rig', () => {
     expect(q.target).toEqual({ x: 0, y: 1.6, z: 18 });
   });
 });
+
+it('adopts the rendered vehicle pose on exit without a world-axis snap', () => {
+  const rig = new StableCameraRig(),
+    target = { x: 18, y: 1.6, z: 28 },
+    end = { x: 24, y: 4, z: 22 };
+  rig.adopt(end, target);
+  const pose = rig.resolve({ x: 18, y: 0, z: 28 }, 0, clear);
+  expect(pose.target).toEqual(target);
+  expect(pose.end.x).toBeCloseTo(end.x, 10);
+  expect(pose.end.y).toBeCloseTo(end.y, 10);
+  expect(pose.end.z).toBeCloseTo(end.z, 10);
+  expect(rig.yaw.velocity).toBe(0);
+});

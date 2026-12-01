@@ -11,6 +11,7 @@ import {
   type CharacterCommand,
   type CharacterReply,
 } from './characterCatalog';
+import { fitWardrobe, isHeadAccessory } from './characterWardrobe';
 import { createCharacterHome, HOME_LAYER } from './characterHome';
 import { loadStreamedAsset } from './streamedAsset';
 export interface CharacterInstance {
@@ -59,11 +60,27 @@ export function setCharacterHeadVisible(
   visible: boolean,
 ) {
   for (const mesh of meshes)
-    if (
-      /_head|_opacity/.test(mesh.material?.name ?? '') ||
-      mesh.name.includes('player-cap:')
-    )
-      mesh.isVisible = visible;
+    if (isHeadAccessory(mesh)) mesh.isVisible = visible;
+}
+function posedFaceBounds(mesh: AbstractMesh, space: B.TransformNode) {
+  mesh.computeWorldMatrix(true);
+  space.computeWorldMatrix(true);
+  mesh.skeleton?.prepare();
+  const data = mesh.getPositionData(true, true);
+  if (!data) throw Error('Missing fitted face positions');
+  const min = new B.Vector3(Infinity, Infinity, Infinity),
+    max = new B.Vector3(-Infinity, -Infinity, -Infinity);
+  const worldToSpace = space.getWorldMatrix().clone().invert();
+  for (let i = 0; i < data.length; i += 3) {
+    const world = B.Vector3.TransformCoordinates(
+      new B.Vector3(data[i], data[i + 1], data[i + 2]),
+      mesh.getWorldMatrix(),
+    );
+    const p = B.Vector3.TransformCoordinates(world, worldToSpace);
+    min.minimizeInPlace(p);
+    max.maximizeInPlace(p);
+  }
+  return { min, max };
 }
 export function createCharacterSystem(
   scene: B.Scene,
@@ -83,7 +100,21 @@ export function createCharacterSystem(
     for (const material of sourceFor(key).materials)
       if (material instanceof B.PBRMaterial && /_head$/.test(material.name)) {
         material.metallic = 0;
-        material.roughness = 0.58;
+        material.roughness = material.metallicTexture ? 1 : 0.58;
+        material.subSurface.isTranslucencyEnabled = true;
+        material.subSurface.translucencyIntensity = 0.045;
+        material.subSurface.maximumThickness = 0.015;
+        if (material.bumpTexture) material.bumpTexture.level = 0.7;
+      }
+  for (const key of ['hero', 'adult01', 'adult04', 'adult07'] as const)
+    for (const material of sourceFor(key).materials)
+      if (
+        material instanceof B.PBRMaterial &&
+        /_opacity$/.test(material.name)
+      ) {
+        material.roughness = 0.72;
+        material.environmentIntensity = 0.7;
+        material.alphaCutOff = 0.38;
       }
   const home = createCharacterHome(scene, canvas);
   let disposed = false,
@@ -98,6 +129,26 @@ export function createCharacterSystem(
   const onAbort = () => abort.abort();
   signal.addEventListener('abort', onAbort, { once: true });
   if (signal.aborted) onAbort();
+  const extraSources = new Map<string, AssetContainer>();
+  const extraPending = new Map<string, Promise<AssetContainer>>();
+  const extra = (file: string) => {
+    const ready = extraSources.get(file);
+    if (ready) return Promise.resolve(ready);
+    const pending = extraPending.get(file);
+    if (pending) return pending;
+    const request = loadStreamedAsset(
+      '/assets/characters/' + file,
+      scene,
+      abort.signal,
+    )
+      .then((asset) => {
+        extraSources.set(file, asset);
+        return asset;
+      })
+      .finally(() => extraPending.delete(file));
+    extraPending.set(file, request);
+    return request;
+  };
   const getCap = () =>
     capSource
       ? Promise.resolve(capSource)
@@ -118,7 +169,13 @@ export function createCharacterSystem(
       if (!source.animationGroups.some((g) => g.name === name))
         throw Error('Missing compatible motion: ' + name);
     // Finish fallible work before allocating a new rig or replacing a working character.
-    const capAsset = appearance.cap ? await getCap() : undefined;
+    const [capAsset, wearAsset, glassesAsset] = await Promise.all([
+      appearance.cap ? getCap() : undefined,
+      appearance.upper || appearance.lower || appearance.shoes
+        ? extra('fitted-wardrobe.glb')
+        : undefined,
+      appearance.glasses ? extra('smart-glasses.glb') : undefined,
+    ]);
     if (disposed || abort.signal.aborted)
       throw new DOMException('Cancelled', 'AbortError');
     const instance = copyCharacter(
@@ -133,6 +190,68 @@ export function createCharacterSystem(
         mesh.layerMask = forPreview ? HOME_LAYER : 0x0fffffff;
         mesh.isPickable = false;
         mesh.receiveShadows = true;
+      }
+      if (wearAsset)
+        fitWardrobe(
+          wearAsset,
+          instance,
+          appearance,
+          forPreview ? HOME_LAYER : 0x0fffffff,
+        );
+      if (glassesAsset) {
+        const head = instance.rootNodes
+          .flatMap((n) => [n, ...n.getDescendants()])
+          .find((n) => n.name.endsWith(':Bip01 Head')) as
+          B.TransformNode | undefined;
+        const face = instance.meshes.find((m) =>
+          /_head$/.test(m.material?.name ?? ''),
+        );
+        if (!head || !face) throw Error('No fitted glasses anchor');
+        head.computeWorldMatrix(true);
+        face.computeWorldMatrix(true);
+        const space = forPreview ? home.root : playerRoot;
+        const bounds = posedFaceBounds(face, space);
+        const anchor = B.Vector3.TransformCoordinates(
+          new B.Vector3(
+            (bounds.min.x + bounds.max.x) / 2,
+            // These two source heads have different hair/head extents.
+            bounds.max.y -
+              (appearance.outfit === 'female-default' ? 0.115 : 0.18),
+            bounds.max.z + 0.006,
+          ),
+          space.getWorldMatrix(),
+        );
+        const eyewear = copyCharacter(
+          glassesAsset,
+          forPreview ? 'home-glasses' : 'player-glasses',
+        );
+        const orientation = head.absoluteRotationQuaternion
+          .conjugate()
+          .multiply(
+            forPreview
+              ? B.Quaternion.Identity()
+              : B.Quaternion.FromEulerAngles(0, playerRoot.rotation.y, 0),
+          );
+        const local = B.Vector3.TransformCoordinates(
+          anchor,
+          head.getWorldMatrix().clone().invert(),
+        );
+        for (const node of eyewear.rootNodes) {
+          node.parent = head;
+          node.position.copyFrom(local);
+          node.rotationQuaternion = orientation;
+          node.scaling.x = ((bounds.max.x - bounds.min.x) * 0.8) / 0.14;
+        }
+        for (const mesh of eyewear.meshes) {
+          mesh.layerMask = forPreview ? HOME_LAYER : 0x0fffffff;
+          mesh.isPickable = false;
+        }
+        instance.meshes.push(...eyewear.meshes);
+        const dispose = instance.dispose;
+        instance.dispose = () => {
+          eyewear.dispose();
+          dispose();
+        };
       }
       if (capAsset) {
         const head = instance.rootNodes
@@ -208,11 +327,7 @@ export function createCharacterSystem(
     forPreview: boolean,
     token: number,
   ) => {
-    if (
-      !forPreview &&
-      appearance.outfit === applied.outfit &&
-      appearance.cap === applied.cap
-    )
+    if (!forPreview && JSON.stringify(appearance) === JSON.stringify(applied))
       return true;
     const next = await build(appearance, forPreview);
     if (disposed || token !== version) {
@@ -291,7 +406,7 @@ export function createCharacterSystem(
   // Persisted characters are equipped before the first gameplay frame.
   const restore = async () => {
     const saved = readAppearance();
-    if (saved.outfit !== 'male-default' || saved.cap) {
+    if (JSON.stringify(saved) !== JSON.stringify(applied)) {
       try {
         await replace(saved, false, ++version);
       } catch (e) {
@@ -301,6 +416,9 @@ export function createCharacterSystem(
   };
   return {
     restore,
+    get studioOpen() {
+      return opened;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -315,6 +433,7 @@ export function createCharacterSystem(
       }
       home.dispose();
       capSource?.dispose();
+      extraSources.forEach((asset) => asset.dispose());
     },
   };
 }

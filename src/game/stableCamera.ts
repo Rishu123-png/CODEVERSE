@@ -62,6 +62,26 @@ export class StableCameraRig {
     });
     this.time = this.releaseAfter = 0;
   }
+  /** Transfer the actual rendered vehicle pose back to orbit ownership. No
+   * fixed world-facing reset on exit; all spring velocities start at rest. */
+  adopt(end: Vec3, target: Vec3) {
+    const dx = end.x - target.x,
+      dy = end.y - target.y,
+      dz = end.z - target.z,
+      radius = Math.max(0.35, Math.hypot(dx, dy, dz));
+    this.yaw.value = this.yawGoal = Math.atan2(dz, dx);
+    this.pitch.value = this.pitchGoal = Math.acos(
+      Math.max(-1, Math.min(1, dy / radius)),
+    );
+    this.arm.value = radius;
+    this.requestedArm = Math.max(3, Math.min(18, radius));
+    this.yaw.velocity = this.pitch.velocity = this.arm.velocity = 0;
+    [target.x, target.y, target.z].forEach((v, i) => {
+      this.follow[i].value = v;
+      this.follow[i].velocity = 0;
+    });
+    this.time = this.releaseAfter = 0;
+  }
   resolve(
     p: Vec3,
     dt: number,

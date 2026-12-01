@@ -1,3 +1,12 @@
+import { loadingStage } from '../graphics/loadingProgress';
+import { loadStreamedAsset } from './streamedAsset';
+import {
+  residentState,
+  residentIdentity,
+  ResidentConversations,
+  type ResidentState,
+} from './residentMind';
+import { clearWalkSegment } from './sidewalks';
 import { attachPhoneActivity } from './npcActivities';
 import {
   laneCircuit,
@@ -64,1113 +73,1219 @@ export async function createCityLife(
   signal: AbortSignal,
   seatClaims = new SeatReservations(),
 ) {
-  const carAsset = await B.LoadAssetContainerAsync(
-    '/assets/city/concept-car.glb',
-    scene,
-  );
-  const suvAsset = await B.LoadAssetContainerAsync(
-    '/assets/city/touring-suv.glb',
-    scene,
-  );
-  const hatchAsset = await B.LoadAssetContainerAsync(
-    '/assets/city/metro-hatch.glb',
-    scene,
-  );
-  const pedestrianAsset = await B.LoadAssetContainerAsync(
-    '/assets/city/pedestrian-adult-02.glb',
-    scene,
-  );
-  const adult04 = await B.LoadAssetContainerAsync(
-    '/assets/city/pedestrian-adult-04.glb',
-    scene,
-  );
-  const adult08 = await B.LoadAssetContainerAsync(
-    '/assets/city/pedestrian-adult-08.glb',
-    scene,
-  );
-  const jacketResident = await B.LoadAssetContainerAsync(
-    '/assets/city/pedestrian-adult-07.glb',
-    scene,
-  );
-  const casualResident = await B.LoadAssetContainerAsync(
-    '/assets/city/pedestrian-adult-01.glb',
-    scene,
-  );
-  const libraryResidents: AssetContainer[] = [];
-  for (const name of [
-    'older-man-in-overcoat',
-    'grandmother-in-knitted-shawl',
-    'retired-gardener',
-  ]) {
-    const asset = await B.LoadAssetContainerAsync(
-      '/assets/library/' + name + '.glb',
+  const sources: AssetContainer[] = [];
+  const releaseSources = () => sources.splice(0).forEach((a) => a.dispose());
+  signal.addEventListener('abort', releaseSources, { once: true });
+  const load = async (url: string, _scene: B.Scene, _signal: AbortSignal) => {
+    const asset = await loadStreamedAsset(url, _scene, _signal);
+    sources.push(asset);
+    loadingStage('Resident and vehicle bundles', sources.length, 11);
+    return asset;
+  };
+  try {
+    const carAsset = await load('/assets/city/concept-car.glb', scene, signal);
+    const suvAsset = await load('/assets/city/touring-suv.glb', scene, signal);
+    const hatchAsset = await load(
+      '/assets/city/metro-hatch.glb',
       scene,
+      signal,
     );
-    const names = asset.skeletons[0]?.bones.map((b) => b.name) ?? [];
-    if (
-      asset.skeletons.length !== 1 ||
-      names.length !== 17 ||
-      !names.includes('Hand_R') ||
-      !['Idle', 'Walk', 'Run'].every((n) =>
-        asset.animationGroups.some((g) => g.name === n),
-      )
-    ) {
-      asset.dispose();
-      throw new Error('Incompatible resident rig: ' + name);
-    }
-    libraryResidents.push(asset);
-  }
-  const residentAssets = [
-    pedestrianAsset,
-    adult04,
-    adult08,
-    jacketResident,
-    casualResident,
-    ...libraryResidents,
-  ];
-  // Preserve the existing neutral body tint, once on the source rather than
-  // mutating each actor's material after admission. Outfits are immutable below.
-  for (const source of [hero, ...residentAssets])
-    for (const m of source.materials)
-      if (m instanceof B.PBRMaterial && m.name.includes('body'))
-        m.albedoColor = B.Color3.FromHexString('#ffffff');
-  for (const m of [
-    ...carAsset.materials,
-    ...suvAsset.materials,
-    ...hatchAsset.materials,
-  ])
-    if (m instanceof B.PBRMaterial && m.alpha < 1) {
-      m.indexOfRefraction = 1.5;
-      m.useRadianceOverAlpha = true;
-      m.useSpecularOverAlpha = true;
-    }
-  if (signal.aborted) {
-    carAsset.dispose();
-    pedestrianAsset.dispose();
-    throw new DOMException('Cancelled', 'AbortError');
-  }
-  const cars: {
-    root: B.TransformNode;
-    state: CarState;
-    traffic: boolean;
-    role: 'civilian' | 'police';
-    ai: TrafficAgent;
-    driver?: B.TransformNode;
-    driverClips?: ReturnType<
-      AssetContainer['instantiateModelsToScene']
-    >['animationGroups'];
-    lodTime: number;
-    suspension: { value: number; velocity: number };
-    goal: number;
-    wheels: { node: B.TransformNode; base: B.Quaternion; front: boolean }[];
-    steeringWheel?: { node: B.TransformNode; base: B.Quaternion };
-    roll: number;
-    steer: number;
-  }[] = [];
-  const actors: {
-    root: B.TransformNode;
-    walker: Walker;
-    route: Position2[];
-    clips: ReturnType<
-      AssetContainer['instantiateModelsToScene']
-    >['animationGroups'];
-    motion: string;
-    activity: 'commute' | 'stroll' | 'seated' | 'shop' | 'park' | 'wait';
-    id: number;
-    appearance: string;
-    phone?: B.Mesh;
-    socialWith?: number;
-    seatId?: string;
-    standFrom?: { x: number; y: number; z: number };
-    timer: number;
-    coarseTime: number;
-    plan?: PopulationPlan;
-  }[] = [];
-  const carStarts = VEHICLE_SPAWNS;
-  for (let i = 0; i < carStarts.length; i++) {
-    const asset = i === 0 ? carAsset : i % 2 === 1 ? suvAsset : hatchAsset;
-    const copy = asset.instantiateModelsToScene((n) => `car-${i}-${n}`, false, {
-      doNotInstantiate: false,
-    });
-    const root = new B.TransformNode(`vehicle-${i}`, scene);
-    root.scaling.setAll(0.86);
-    for (const n of copy.rootNodes) n.parent = root;
-    const [x, z, yaw] = carStarts[i];
-    for (const m of root.getChildMeshes()) {
-      m.isPickable = false;
-      m.receiveShadows = true;
-      shadow.addShadowCaster(m);
-    }
-    const bounds =
-      i === 5
-        ? [101, 245, -180, -108]
-        : i === 6
-          ? [-245, -101, -180, -108]
-          : i === 7
-            ? [-173, -29, 140, 212]
-            : i === 8
-              ? [101, 245, 140, 212]
-              : i === 9
-                ? [-101, 101, 212, 284]
-                : i === 10
-                  ? [-245, -101, -36, 28]
-                  : i === 11
-                    ? [101, 173, -36, 68]
-                    : [29, 101, -36, 28];
-    const expandedCircuit = EXTENSION_TRAFFIC[i - EXTENSION_TRAFFIC_START];
-    const [left, right, top, bottom] = expandedCircuit ?? bounds;
-    const circuit = laneCircuit([
-      { x: left, z: bottom },
-      { x: right, z: bottom },
-      { x: right, z: top },
-      { x: left, z: top },
-    ]);
-    let target = 0,
-      closest = Infinity;
-    for (let k = 0; k < circuit.length; k++) {
-      const a = circuit[(k + circuit.length - 1) % circuit.length],
-        b = circuit[k],
-        dx = b.x - a.x,
-        dz = b.z - a.z,
-        l = dx * dx + dz * dz;
-      const t = Math.max(
-          0,
-          Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / Math.max(0.001, l)),
-        ),
-        d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
-      if (d < closest) {
-        closest = d;
-        target = k;
+    const pedestrianAsset = await load(
+      '/assets/city/pedestrian-adult-02.glb',
+      scene,
+      signal,
+    );
+    const adult04 = await load(
+      '/assets/city/pedestrian-adult-04.glb',
+      scene,
+      signal,
+    );
+    const adult08 = await load(
+      '/assets/city/pedestrian-adult-08.glb',
+      scene,
+      signal,
+    );
+    const jacketResident = await load(
+      '/assets/city/pedestrian-adult-07.glb',
+      scene,
+      signal,
+    );
+    const casualResident = await load(
+      '/assets/city/pedestrian-adult-01.glb',
+      scene,
+      signal,
+    );
+    const libraryResidents: AssetContainer[] = [];
+    const optionalResidentNames = new Map<AssetContainer, string>();
+    const unavailableOptionalResidents: string[] = [];
+    for (const name of [
+      'older-man-in-overcoat',
+      'grandmother-in-knitted-shawl',
+      'retired-gardener',
+    ]) {
+      try {
+        const asset = await load(
+          '/assets/library/' + name + '.glb',
+          scene,
+          signal,
+        );
+        const names = asset.skeletons[0]?.bones.map((b) => b.name) ?? [];
+        if (
+          asset.skeletons.length !== 1 ||
+          names.length !== 17 ||
+          !names.includes('Hand_R') ||
+          !['Idle', 'Walk', 'Run'].every((n) =>
+            asset.animationGroups.some((g) => g.name === n),
+          )
+        ) {
+          sources.splice(sources.indexOf(asset), 1);
+          asset.dispose();
+          throw Error('Incompatible optional rig: ' + name);
+        }
+        libraryResidents.push(asset);
+        optionalResidentNames.set(asset, name.replaceAll('-', ' '));
+      } catch (error) {
+        if (signal.aborted || scene.isDisposed) throw error;
+        unavailableOptionalResidents.push(name);
+        console.warn(
+          'Optional resident unavailable; using the existing compatible outfit pool',
+          name,
+          error,
+        );
+        loadingStage('Continuing with compatible resident outfits');
       }
     }
-    const traffic =
-      i === 1 || i === 2 || (i >= 5 && i < 12) || !!expandedCircuit;
-    let driver: B.TransformNode | undefined;
-    let driverClips:
-      | ReturnType<
-          AssetContainer['instantiateModelsToScene']
-        >['animationGroups']
-      | undefined;
-    if (traffic || i === COMMUTER_TRIP.car) {
-      const copy = instantiatePedestrianAsset(hero, 1000 + i);
-      driver = new B.TransformNode(`traffic-driver-${i}`, scene);
-      copy.rootNodes.forEach((n) => (n.parent = driver!));
-      driver.scaling.setAll(0.86);
-      driverClips = copy.animationGroups;
-      for (const g of driverClips) {
-        g.stop();
-        g.name = g.name.replace(/^pedestrian-\d+-/, '');
+
+    const residentAssets = [
+      pedestrianAsset,
+      adult04,
+      adult08,
+      jacketResident,
+      casualResident,
+      ...libraryResidents,
+    ];
+    // Preserve the existing neutral body tint, once on the source rather than
+    // mutating each actor's material after admission. Outfits are immutable below.
+    for (const source of [hero, ...residentAssets])
+      for (const m of source.materials)
+        if (m instanceof B.PBRMaterial && m.name.includes('body'))
+          m.albedoColor = B.Color3.FromHexString('#ffffff');
+    for (const m of [
+      ...carAsset.materials,
+      ...suvAsset.materials,
+      ...hatchAsset.materials,
+    ])
+      if (m instanceof B.PBRMaterial && m.alpha < 1) {
+        m.indexOfRefraction = 1.5;
+        m.useRadianceOverAlpha = true;
+        m.useSpecularOverAlpha = true;
       }
-      const sit = driverClips.find((g) => g.name === 'SitUrban');
-      sit?.start(true);
-      sit?.pause();
-      if (sit) sit.goToFrame((sit.from + sit.to) / 2);
-      driver.getChildMeshes().forEach((m) => {
+    if (signal.aborted) {
+      carAsset.dispose();
+      pedestrianAsset.dispose();
+      throw new DOMException('Cancelled', 'AbortError');
+    }
+    const cars: {
+      root: B.TransformNode;
+      state: CarState;
+      traffic: boolean;
+      role: 'civilian' | 'police';
+      ai: TrafficAgent;
+      driver?: B.TransformNode;
+      driverClips?: ReturnType<
+        AssetContainer['instantiateModelsToScene']
+      >['animationGroups'];
+      lodTime: number;
+      suspension: { value: number; velocity: number };
+      goal: number;
+      wheels: { node: B.TransformNode; base: B.Quaternion; front: boolean }[];
+      steeringWheel?: { node: B.TransformNode; base: B.Quaternion };
+      roll: number;
+      steer: number;
+    }[] = [];
+    const actors: {
+      root: B.TransformNode;
+      walker: Walker;
+      route: Position2[];
+      clips: ReturnType<
+        AssetContainer['instantiateModelsToScene']
+      >['animationGroups'];
+      motion: string;
+      brain: ResidentState;
+      activity: 'commute' | 'stroll' | 'seated' | 'shop' | 'park' | 'wait';
+      id: number;
+      appearance: string;
+      identity: ReturnType<typeof residentIdentity>;
+      phone?: B.Mesh;
+      socialWith?: number;
+      seatId?: string;
+      standFrom?: { x: number; y: number; z: number };
+      timer: number;
+      coarseTime: number;
+      plan?: PopulationPlan;
+    }[] = [];
+    const carStarts = VEHICLE_SPAWNS;
+    for (let i = 0; i < carStarts.length; i++) {
+      const asset = i === 0 ? carAsset : i % 2 === 1 ? suvAsset : hatchAsset;
+      const copy = asset.instantiateModelsToScene(
+        (n) => `car-${i}-${n}`,
+        false,
+        {
+          doNotInstantiate: false,
+        },
+      );
+      const root = new B.TransformNode(`vehicle-${i}`, scene);
+      root.scaling.setAll(0.86);
+      for (const n of copy.rootNodes) n.parent = root;
+      const [x, z, yaw] = carStarts[i];
+      for (const m of root.getChildMeshes()) {
         m.isPickable = false;
         m.receiveShadows = true;
+        shadow.addShadowCaster(m);
+      }
+      const bounds =
+        i === 5
+          ? [101, 245, -180, -108]
+          : i === 6
+            ? [-245, -101, -180, -108]
+            : i === 7
+              ? [-173, -29, 140, 212]
+              : i === 8
+                ? [101, 245, 140, 212]
+                : i === 9
+                  ? [-101, 101, 212, 284]
+                  : i === 10
+                    ? [-245, -101, -36, 28]
+                    : i === 11
+                      ? [101, 173, -36, 68]
+                      : [29, 101, -36, 28];
+      const expandedCircuit = EXTENSION_TRAFFIC[i - EXTENSION_TRAFFIC_START];
+      const [left, right, top, bottom] = expandedCircuit ?? bounds;
+      const circuit = laneCircuit([
+        { x: left, z: bottom },
+        { x: right, z: bottom },
+        { x: right, z: top },
+        { x: left, z: top },
+      ]);
+      let target = 0,
+        closest = Infinity;
+      for (let k = 0; k < circuit.length; k++) {
+        const a = circuit[(k + circuit.length - 1) % circuit.length],
+          b = circuit[k],
+          dx = b.x - a.x,
+          dz = b.z - a.z,
+          l = dx * dx + dz * dz;
+        const t = Math.max(
+            0,
+            Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / Math.max(0.001, l)),
+          ),
+          d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
+        if (d < closest) {
+          closest = d;
+          target = k;
+        }
+      }
+      const traffic =
+        i === 1 || i === 2 || (i >= 5 && i < 12) || !!expandedCircuit;
+      let driver: B.TransformNode | undefined;
+      let driverClips:
+        | ReturnType<
+            AssetContainer['instantiateModelsToScene']
+          >['animationGroups']
+        | undefined;
+      if (traffic || i === COMMUTER_TRIP.car) {
+        const copy = instantiatePedestrianAsset(hero, 1000 + i);
+        driver = new B.TransformNode(`traffic-driver-${i}`, scene);
+        copy.rootNodes.forEach((n) => (n.parent = driver!));
+        driver.scaling.setAll(0.86);
+        driverClips = copy.animationGroups;
+        for (const g of driverClips) {
+          g.stop();
+          g.name = g.name.replace(/^pedestrian-\d+-/, '');
+        }
+        const sit = driverClips.find((g) => g.name === 'SitUrban');
+        sit?.start(true);
+        sit?.pause();
+        if (sit) sit.goToFrame((sit.from + sit.to) / 2);
+        driver.getChildMeshes().forEach((m) => {
+          m.isPickable = false;
+          m.receiveShadows = true;
+        });
+      }
+      cars.push({
+        root,
+        state: {
+          x,
+          z,
+          yaw,
+          speed: 0,
+          model: i === 0 ? 'concept' : i % 2 ? 'suv' : 'hatch',
+        },
+        steeringWheel: (() => {
+          const node = root
+            .getDescendants()
+            .find((n) =>
+              n.name.endsWith(
+                i === 0 ? 'InteriorSteeringCylinder' : 'SteeringWheel',
+              ),
+            ) as B.TransformNode | undefined;
+          return node
+            ? {
+                node,
+                base:
+                  node.rotationQuaternion?.clone() ??
+                  B.Quaternion.FromEulerAngles(
+                    node.rotation.x,
+                    node.rotation.y,
+                    node.rotation.z,
+                  ),
+              }
+            : undefined;
+        })(),
+        traffic,
+        role: i === 5 || i === 23 ? 'police' : 'civilian',
+        ai: { route: circuit, goal: target, waiting: null, blockedFor: 0 },
+        driver,
+        driverClips,
+        lodTime: 0,
+        suspension: { value: groundHeight(z, x), velocity: 0 },
+        goal: i === 1 ? 1 : 2,
+        roll: 0,
+        steer: 0,
+        wheels: (
+          root
+            .getDescendants()
+            .filter((n) =>
+              /^car-\d+-Wheel(Front|Rear)[LR]$/.test(n.name),
+            ) as B.TransformNode[]
+        ).map((node) => {
+          const front = node.name.includes('Front');
+          const initial =
+            node.rotationQuaternion?.clone() ??
+            B.Quaternion.FromEulerAngles(
+              node.rotation.x,
+              node.rotation.y,
+              node.rotation.z,
+            );
+          return {
+            node,
+            front,
+            base:
+              front && i === 0
+                ? B.Quaternion.RotationAxis(
+                    new B.Vector3(0, 0, 1),
+                    Math.PI / 6,
+                  ).multiply(initial)
+                : initial,
+          };
+        }),
       });
     }
-    cars.push({
-      root,
-      state: {
-        x,
-        z,
-        yaw,
-        speed: 0,
-        model: i === 0 ? 'concept' : i % 2 ? 'suv' : 'hatch',
-      },
-      steeringWheel: (() => {
-        const node = root
-          .getDescendants()
-          .find((n) =>
-            n.name.endsWith(
-              i === 0 ? 'InteriorSteeringCylinder' : 'SteeringWheel',
-            ),
-          ) as B.TransformNode | undefined;
-        return node
-          ? {
-              node,
-              base:
-                node.rotationQuaternion?.clone() ??
-                B.Quaternion.FromEulerAngles(
-                  node.rotation.x,
-                  node.rotation.y,
-                  node.rotation.z,
-                ),
-            }
-          : undefined;
-      })(),
-      traffic,
-      role: i === 5 || i === 23 ? 'police' : 'civilian',
-      ai: { route: circuit, goal: target, waiting: null, blockedFor: 0 },
-      driver,
-      driverClips,
-      lodTime: 0,
-      suspension: { value: groundHeight(z, x), velocity: 0 },
-      goal: i === 1 ? 1 : 2,
-      roll: 0,
-      steer: 0,
-      wheels: (
-        root
-          .getDescendants()
-          .filter((n) =>
-            /^car-\d+-Wheel(Front|Rear)[LR]$/.test(n.name),
-          ) as B.TransformNode[]
-      ).map((node) => {
-        const front = node.name.includes('Front');
-        const initial =
-          node.rotationQuaternion?.clone() ??
-          B.Quaternion.FromEulerAngles(
-            node.rotation.x,
-            node.rotation.y,
-            node.rotation.z,
-          );
-        return {
-          node,
-          front,
-          base:
-            front && i === 0
-              ? B.Quaternion.RotationAxis(
-                  new B.Vector3(0, 0, 1),
-                  Math.PI / 6,
-                ).multiply(initial)
-              : initial,
-        };
-      }),
-    });
-  }
-  for (const patrol of cars.filter((c) => c.role === 'police')) {
-    const texture = new B.DynamicTexture(
-      'CodeVerse fictional police livery',
-      { width: 512, height: 128 },
-      scene,
-      false,
-    );
-    texture.drawText(
-      'CITY POLICE',
-      null,
-      88,
-      'bold 66px sans-serif',
-      '#193747',
-      '#e4e7df',
-      false,
-    );
-    const livery = new B.PBRMaterial('police door enamel', scene);
-    livery.albedoTexture = texture;
-    livery.roughness = 0.38;
-    livery.metallic = 0.1;
-    for (const side of [-1, 1]) {
-      const patch = B.MeshBuilder.CreatePlane(
-        'city police door marking',
-        { width: 1.7, height: 0.32, sideOrientation: B.Mesh.DOUBLESIDE },
+    for (const patrol of cars.filter((c) => c.role === 'police')) {
+      const texture = new B.DynamicTexture(
+        'CodeVerse fictional police livery',
+        { width: 512, height: 128 },
+        scene,
+        false,
+      );
+      texture.drawText(
+        'CITY POLICE',
+        null,
+        88,
+        'bold 66px sans-serif',
+        '#193747',
+        '#e4e7df',
+        false,
+      );
+      const livery = new B.PBRMaterial('police door enamel', scene);
+      livery.albedoTexture = texture;
+      livery.roughness = 0.38;
+      livery.metallic = 0.1;
+      for (const side of [-1, 1]) {
+        const patch = B.MeshBuilder.CreatePlane(
+          'city police door marking',
+          { width: 1.7, height: 0.32, sideOrientation: B.Mesh.DOUBLESIDE },
+          scene,
+        );
+        patch.parent = patrol.root;
+        patch.position.set(side * 1.005, 0.75, -0.05);
+        patch.rotation.y = (side * Math.PI) / 2;
+        patch.material = livery;
+        patch.isPickable = false;
+      }
+      const lamp = new B.PBRMaterial('patrol identification blue', scene);
+      lamp.albedoColor = new B.Color3(0.025, 0.12, 0.3);
+      lamp.roughness = 0.17;
+      const bar = B.MeshBuilder.CreateBox(
+        'patrol roof lightbar',
+        { width: 1.12, height: 0.095, depth: 0.25 },
         scene,
       );
-      patch.parent = patrol.root;
-      patch.position.set(side * 1.005, 0.75, -0.05);
-      patch.rotation.y = (side * Math.PI) / 2;
-      patch.material = livery;
-      patch.isPickable = false;
+      bar.parent = patrol.root;
+      bar.position.set(0, 1.88, -0.2);
+      bar.material = lamp;
+      bar.isPickable = false;
     }
-    const lamp = new B.PBRMaterial('patrol identification blue', scene);
-    lamp.albedoColor = new B.Color3(0.025, 0.12, 0.3);
-    lamp.roughness = 0.17;
-    const bar = B.MeshBuilder.CreateBox(
-      'patrol roof lightbar',
-      { width: 1.12, height: 0.095, depth: 0.25 },
-      scene,
-    );
-    bar.parent = patrol.root;
-    bar.position.set(0, 1.88, -0.2);
-    bar.material = lamp;
-    bar.isPickable = false;
-  }
-  const route = [
-    { x: -23.5, z: 23.5 },
-    { x: 23.5, z: 23.5 },
-    { x: 23.5, z: -27 },
-    { x: -23.5, z: -27 },
-  ];
-  const market = MARKET_WALK_ROUTE;
-  const dormantResidents = new Map<number, { walker: Walker; timer: number }>();
-  function spawnActor(
-    i: number,
-    path: Position2[],
-    activity: (typeof actors)[number]['activity'],
-    plan?: PopulationPlan,
-  ) {
-    const appearance = plan?.appearance ?? i % 6;
-    const source =
-      i === 15 || (i < 16 && appearance === 5)
-        ? hero
-        : residentAssets[appearance % residentAssets.length];
-    const copy = instantiatePedestrianAsset(source, i);
-    const root = new B.TransformNode(`pedestrian-controller-${i}`, scene);
-    for (const n of copy.rootNodes) n.parent = root;
-    root.scaling.setAll([0.97, 1.015, 0.99, 1.025][i % 4]);
-    const p = path[i % path.length];
-    root.position.set(p.x, groundHeight(p.z, p.x), p.z);
-    const walker: Walker = {
-      ...p,
-      goal: (i + 1) % path.length,
-      wait: (i % 4) * 1.1,
-      blocked: 0,
-      yaw: 0,
-      speed: 0,
-      pace: plan?.pace ?? [0.92, 1.22, 1.08, 1.31][i % 4],
-      dwell: [2.3, 0.7, 1.3, 0.9][i % 4],
-    };
-    for (const m of root.getChildMeshes()) {
-      m.isPickable = false;
-      m.receiveShadows = true;
-      shadow.addShadowCaster(m);
-    }
-    for (const group of copy.animationGroups) {
-      group.stop();
-      group.name = group.name.replace(/^pedestrian-\d+-/, '');
-      group.enableBlending = true;
-      group.blendingSpeed = 0.12;
-    }
-    if (!root.getChildMeshes().some((m) => m.skeleton))
-      throw new Error(
-        `Pedestrian ${i} has no skinned mesh; clone the parentless asset before attaching its original roots to the player`,
-      );
-    const phoneActivity = libraryResidents.includes(source)
-      ? attachPhoneActivity(root, scene)
-      : undefined;
-    if (phoneActivity) copy.animationGroups.push(phoneActivity.group);
-    const remembered = dormantResidents.get(i);
-    if (remembered) {
-      Object.assign(walker, remembered.walker);
-      root.position.set(walker.x, groundHeight(walker.z, walker.x), walker.z);
-      dormantResidents.delete(i);
-    }
-    const idle = copy.animationGroups.find((g) => g.name === 'Idle');
-    if (idle) {
-      idle.enableBlending = false;
-      idle.start(true);
-      idle.goToFrame(idle.from + ((i * 0.381) % 1) * (idle.to - idle.from));
-      idle.enableBlending = true;
-    }
-    actors.push({
-      root,
-      walker,
-      id: i,
-      appearance:
-        source === hero
-          ? 'hero'
-          : [
-              'summer casual',
-              'office skirt',
-              'casual trousers',
-              'belted jacket and boots',
-              'shorts and trainers',
-              'older resident / overcoat',
-              'older resident / knitted shawl',
-              'gardener / hat and boots',
-            ][residentAssets.indexOf(source)],
-      phone: phoneActivity?.phone,
-      timer: remembered?.timer ?? 0,
-      coarseTime: 0,
-      plan,
-      route: path,
-      clips: copy.animationGroups,
-      motion: 'Idle',
-      activity,
-    });
-  }
-  const campus = [
-    { x: 39, z: -43.5 },
-    { x: 92, z: -43.5 },
-    { x: 92, z: -99 },
-    { x: 39, z: -99 },
-  ];
-  const west = [
-    { x: -92, z: 148 },
-    { x: -39, z: 148 },
-    { x: -39, z: 202 },
-    { x: -92, z: 202 },
-  ];
-  const crossing = [
-    { x: 23.5, z: 34.3 },
-    { x: 34.5, z: 34.3 },
-    { x: 34.5, z: 21.7 },
-    { x: 23.5, z: 21.7 },
-  ];
-  for (let i = 0; i < 16; i++)
-    spawnActor(
-      i,
-      i === 15
-        ? COMMUTER_TRIP.approach
-        : i === 0
-          ? [
-              { x: -16, z: 38.4 },
-              { x: -12, z: 38.4 },
-            ]
-          : i === 1
-            ? crossing
-            : i === 13
-              ? [
-                  { x: -8, z: 10.4 },
-                  { x: -12, z: 10.4 },
-                ]
-              : [route, market, campus, west][Math.floor(i / 4)],
-      i === 13 ? 'park' : i % 3 ? 'commute' : 'stroll',
-    );
-  const seated = actors.find((a) => a.id === 13)!;
-  seated.seatId = CITY_SEATS.find((s) => s.x === -8 && s.z === 9)!.id;
-  // A reserved seat starts with its actual occupant on it, not at a path
-  // endpoint easing in from the side while the prompt already says occupied.
-  {
-    const s = CITY_SEATS.find((s) => s.id === seated.seatId)!;
-    seated.walker.x = s.x;
-    seated.walker.z = s.z;
-    seated.walker.yaw = s.yaw;
-    seated.root.position.set(
-      s.x,
-      groundHeight(s.z, s.x) + s.height - 0.55,
-      s.z,
-    );
-    seated.root.rotation.y = s.yaw;
-  }
-  const journey = new CommuterJourney();
-  const ownedCar = cars[COMMUTER_TRIP.car];
-  ownedCar.ai = {
-    route: commuterRoute(),
-    goal: 0,
-    waiting: null,
-    blockedFor: 0,
-  };
-  let ownerExit: Position2 | undefined;
-  const ownerHidden = () =>
-    ['boarding', 'driving', 'parking', 'alighting'].includes(journey.phase);
-  const plans = populationPlans();
-  let populationTick = 0;
-  function disposeActor(a: (typeof actors)[number]) {
-    seatClaims.releaseAll(`npc-${a.id}`);
-    a.clips.forEach((g) => g.dispose());
-    const skeletons = new Set(a.root.getChildMeshes().map((m) => m.skeleton));
-    for (const m of a.root.getChildMeshes()) {
-      shadow.removeShadowCaster(m);
-    }
-    // Only the phone casing is actor-owned; source outfit textures/materials
-    // must survive retirement of one independently skinned actor.
-    a.phone?.material?.dispose(false, false);
-    a.root.dispose();
-    for (const sk of skeletons) sk?.dispose();
-  }
-  seatClaims.claim(
-    CITY_SEATS.find((s) => s.x === -8 && s.z === 9)!.id,
-    'npc-13',
-  );
-  let occupiedCar = 0;
-  let driving = false,
-    clock = 0;
-  function applyCar(car: (typeof cars)[number], dt = 0) {
-    const spec = VEHICLE_SPECS[car.state.model ?? 'concept'].suspension,
-      target = groundHeight(car.state.z, car.state.x) + spec.rideHeight;
-    if (dt) {
-      dampSpring(
-        car.suspension,
-        target,
-        spec.frequency * Math.PI * 2 * spec.damping,
-        dt,
-      );
-      car.suspension.value = Math.max(
-        target - spec.travel,
-        Math.min(target + spec.travel, car.suspension.value),
-      );
-    } else car.suspension.value = target;
-    car.root.position.set(car.state.x, car.suspension.value, car.state.z);
-    car.root.rotation.y = car.state.yaw;
-  }
-  cars.forEach((c) => applyCar(c));
-  // Physical contact only. Forecast/yield belongs to AI, never the driver's
-  // collision callback. The old 2.4m NPC / 3.8m car bubbles were invisible walls.
-  const occupied = (x: number, z: number, ignore = -1, yaw = 0) => {
-    const car = { x, z, yaw, model: cars[ignore]?.state.model };
-    return (
-      cars.some((c, i) => i !== ignore && carsOverlap(car, c.state)) ||
-      actors.some(
-        (a) =>
-          !(a.id === 15 && ownerHidden()) &&
-          circleHitsCar(car, a.walker.x, a.walker.z, 0.25),
-      )
-    );
-  };
-  const occupiedFoot = (x: number, z: number, ignore = -1) =>
-    cars.some((c, i) => i !== ignore && circleHitsCar(c.state, x, z, 0.3)) ||
-    actors.some((a) => Math.hypot(a.walker.x - x, a.walker.z - z) < 0.52);
-  let impactSpeed = 0;
-  return {
-    characterSource(key: 'hero' | 'adult01' | 'adult04' | 'adult07') {
-      return {
-        hero,
-        adult01: casualResident,
-        adult04,
-        adult07: jacketResident,
-      }[key];
-    },
-    get clock() {
-      return clock;
-    },
-    casters() {
-      return [
-        ...cars.flatMap((c) => c.root.getChildMeshes()),
-        ...actors.flatMap((a) => a.root.getChildMeshes()),
-      ];
-    },
-    get impactSpeed() {
-      return impactSpeed;
-    },
-    get driving() {
-      return driving;
-    },
-    get seatPose() {
-      return occupiedCar === 0 ? 'Sit' : 'SitUrban';
-    },
-    get vehicleGround() {
-      return cars[occupiedCar].root.position.y;
-    },
-    get model() {
-      return cars[occupiedCar].state.model ?? 'concept';
-    },
-    get steering() {
-      return cars[occupiedCar].steer;
-    },
-    get vehicle() {
-      return cars[occupiedCar].state;
-    },
-    nearby(p: Position2) {
-      return cars.some(
-        (c, i) =>
-          i !== COMMUTER_TRIP.car &&
-          !c.traffic &&
-          Math.hypot(p.x - c.state.x, p.z - c.state.z) < 3.6,
-      );
-    },
-    blocks(p: Position2) {
-      return (
-        cars.some((c) => circleHitsCar(c.state, p.x, p.z, 0.3)) ||
-        actors.some((a) => Math.hypot(a.walker.x - p.x, a.walker.z - p.z) < 0.5)
-      );
-    },
-    interact(player: B.TransformNode) {
-      if (driving) {
-        if (Math.abs(cars[occupiedCar].state.speed) > 0.6) return;
-        const exit = safeExit(cars[occupiedCar].state, (x, z) =>
-          occupiedFoot(x, z, occupiedCar),
-        );
-        if (!exit) return;
-        player.position.set(exit.x, groundHeight(exit.z, exit.x), exit.z);
-        player.setEnabled(true);
-        player.scaling.setAll(1);
-        driving = false;
-        cars[occupiedCar].state.speed = 0;
-      } else if (this.nearby(player.position)) {
-        occupiedCar = cars.findIndex(
-          (c, i) =>
-            i !== COMMUTER_TRIP.car &&
-            !c.traffic &&
-            Math.hypot(
-              player.position.x - c.state.x,
-              player.position.z - c.state.z,
-            ) < 3.6,
-        );
-        driving = true;
-        player.setEnabled(true);
-        player.scaling.setAll(0.86);
-        player.rotation.y = cars[occupiedCar].state.yaw;
-      }
-    },
-    reset(player: B.TransformNode) {
-      cars[occupiedCar].state.speed = 0;
-      driving = false;
-      occupiedCar = 0;
-      player.scaling.setAll(1);
-      player.setEnabled(true);
-      cars[occupiedCar].state = {
-        x: 18,
-        z: 21.5,
-        yaw: Math.PI / 2,
-        speed: 0,
-        model: 'concept',
-      };
-      applyCar(cars[occupiedCar]);
-    },
-    update(
-      dt: number,
-      keys: Set<string>,
-      player: B.TransformNode,
-      paused: boolean,
+    const route = [
+      { x: -23.5, z: 23.5 },
+      { x: 23.5, z: 23.5 },
+      { x: 23.5, z: -27 },
+      { x: -23.5, z: -27 },
+    ];
+    const market = MARKET_WALK_ROUTE;
+    const dormantResidents = new Map<
+      number,
+      { walker: Walker; timer: number }
+    >();
+    function spawnActor(
+      i: number,
+      path: Position2[],
+      activity: (typeof actors)[number]['activity'],
+      plan?: PopulationPlan,
     ) {
-      impactSpeed = 0;
-      if (paused) {
-        for (const a of actors) for (const g of a.clips) g.speedRatio = 0;
-        return;
+      const appearance = plan?.appearance ?? i % 6;
+      const source =
+        i === 15 || (i < 16 && appearance === 5)
+          ? hero
+          : residentAssets[appearance % residentAssets.length];
+      const copy = instantiatePedestrianAsset(source, i);
+      const root = new B.TransformNode(`pedestrian-controller-${i}`, scene);
+      for (const n of copy.rootNodes) n.parent = root;
+      root.scaling.setAll([0.97, 1.015, 0.99, 1.025][i % 4]);
+      const p = path[i % path.length];
+      root.position.set(p.x, groundHeight(p.z, p.x), p.z);
+      const walker: Walker = {
+        ...p,
+        goal: (i + 1) % path.length,
+        wait: (i % 4) * 1.1,
+        blocked: 0,
+        yaw: 0,
+        speed: 0,
+        pace: plan?.pace ?? [0.92, 1.22, 1.08, 1.31][i % 4],
+        dwell: [2.3, 0.7, 1.3, 0.9][i % 4],
+      };
+      for (const m of root.getChildMeshes()) {
+        m.isPickable = false;
+        m.receiveShadows = true;
+        shadow.addShadowCaster(m);
       }
-      clock += dt;
-      populationTick += dt;
-      if (populationTick > 1) {
-        populationTick = 0;
-        for (let k = actors.length - 1; k >= 0; k--) {
-          const a = actors[k];
-          if (
-            a.plan &&
-            Math.hypot(
-              a.walker.x - player.position.x,
-              a.walker.z - player.position.z,
-            ) > 165
-          ) {
-            dormantResidents.set(a.id, {
-              walker: { ...a.walker },
-              timer: a.timer,
-            });
-            disposeActor(a);
-            actors.splice(k, 1);
-          }
+      for (const group of copy.animationGroups) {
+        group.stop();
+        group.name = group.name.replace(/^pedestrian-\d+-/, '');
+        group.enableBlending = true;
+        group.blendingSpeed = 0.12;
+      }
+      if (!root.getChildMeshes().some((m) => m.skeleton))
+        throw new Error(
+          `Pedestrian ${i} has no skinned mesh; clone the parentless asset before attaching its original roots to the player`,
+        );
+      const phoneActivity = libraryResidents.includes(source)
+        ? attachPhoneActivity(root, scene)
+        : undefined;
+      if (phoneActivity) copy.animationGroups.push(phoneActivity.group);
+      const remembered = dormantResidents.get(i);
+      if (remembered) {
+        Object.assign(walker, remembered.walker);
+        root.position.set(walker.x, groundHeight(walker.z, walker.x), walker.z);
+        dormantResidents.delete(i);
+      }
+      const idle = copy.animationGroups.find((g) => g.name === 'Idle');
+      if (idle) {
+        idle.enableBlending = false;
+        idle.start(true);
+        idle.goToFrame(idle.from + ((i * 0.381) % 1) * (idle.to - idle.from));
+        idle.enableBlending = true;
+      }
+      actors.push({
+        root,
+        walker,
+        id: i,
+        identity: residentIdentity(i, activity),
+        appearance:
+          source === hero
+            ? 'hero'
+            : (optionalResidentNames.get(source) ??
+              [
+                'summer casual',
+                'office skirt',
+                'casual trousers',
+                'belted jacket and boots',
+                'shorts and trainers',
+                'older resident / overcoat',
+                'older resident / knitted shawl',
+                'gardener / hat and boots',
+              ][residentAssets.indexOf(source)]),
+        phone: phoneActivity?.phone,
+        timer: remembered?.timer ?? 0,
+        coarseTime: 0,
+        plan,
+        route: path,
+        clips: copy.animationGroups,
+        motion: 'Idle',
+        brain: 'resting',
+        activity,
+      });
+    }
+    const campus = [
+      { x: 39, z: -43.5 },
+      { x: 92, z: -43.5 },
+      { x: 92, z: -99 },
+      { x: 39, z: -99 },
+    ];
+    const west = [
+      { x: -92, z: 148 },
+      { x: -39, z: 148 },
+      { x: -39, z: 202 },
+      { x: -92, z: 202 },
+    ];
+    const crossing = [
+      { x: 23.5, z: 34.3 },
+      { x: 34.5, z: 34.3 },
+      { x: 34.5, z: 21.7 },
+      { x: 23.5, z: 21.7 },
+    ];
+    for (let i = 0; i < 16; i++)
+      spawnActor(
+        i,
+        i === 15
+          ? COMMUTER_TRIP.approach
+          : i === 0
+            ? [
+                { x: -16, z: 38.4 },
+                { x: -12, z: 38.4 },
+              ]
+            : i === 1
+              ? crossing
+              : i === 13
+                ? [
+                    { x: -8, z: 10.4 },
+                    { x: -12, z: 10.4 },
+                  ]
+                : [route, market, campus, west][Math.floor(i / 4)],
+        i === 13 ? 'park' : i % 3 ? 'commute' : 'stroll',
+      );
+    const seated = actors.find((a) => a.id === 13)!;
+    seated.seatId = CITY_SEATS.find((s) => s.x === -8 && s.z === 9)!.id;
+    // A reserved seat starts with its actual occupant on it, not at a path
+    // endpoint easing in from the side while the prompt already says occupied.
+    {
+      const s = CITY_SEATS.find((s) => s.id === seated.seatId)!;
+      seated.walker.x = s.x;
+      seated.walker.z = s.z;
+      seated.walker.yaw = s.yaw;
+      seated.root.position.set(
+        s.x,
+        groundHeight(s.z, s.x) + s.height - 0.55,
+        s.z,
+      );
+      seated.root.rotation.y = s.yaw;
+    }
+    const journey = new CommuterJourney();
+    const ownedCar = cars[COMMUTER_TRIP.car];
+    ownedCar.ai = {
+      route: commuterRoute(),
+      goal: 0,
+      waiting: null,
+      blockedFor: 0,
+    };
+    let ownerExit: Position2 | undefined;
+    const ownerHidden = () =>
+      ['boarding', 'driving', 'parking', 'alighting'].includes(journey.phase);
+    const plans = populationPlans();
+    let populationTick = 0;
+    function disposeActor(a: (typeof actors)[number]) {
+      seatClaims.releaseAll(`npc-${a.id}`);
+      a.clips.forEach((g) => g.dispose());
+      const skeletons = new Set(a.root.getChildMeshes().map((m) => m.skeleton));
+      for (const m of a.root.getChildMeshes()) {
+        shadow.removeShadowCaster(m);
+      }
+      // Only the phone casing is actor-owned; source outfit textures/materials
+      // must survive retirement of one independently skinned actor.
+      a.phone?.material?.dispose(false, false);
+      a.root.dispose();
+      for (const sk of skeletons) sk?.dispose();
+    }
+    seatClaims.claim(
+      CITY_SEATS.find((s) => s.x === -8 && s.z === 9)!.id,
+      'npc-13',
+    );
+    let occupiedCar = 0;
+    let driving = false,
+      clock = 0;
+    function applyCar(car: (typeof cars)[number], dt = 0) {
+      const spec = VEHICLE_SPECS[car.state.model ?? 'concept'].suspension,
+        target = groundHeight(car.state.z, car.state.x) + spec.rideHeight;
+      if (dt) {
+        dampSpring(
+          car.suspension,
+          target,
+          spec.frequency * Math.PI * 2 * spec.damping,
+          dt,
+        );
+        car.suspension.value = Math.max(
+          target - spec.travel,
+          Math.min(target + spec.travel, car.suspension.value),
+        );
+      } else car.suspension.value = target;
+      car.root.position.set(car.state.x, car.suspension.value, car.state.z);
+      car.root.rotation.y = car.state.yaw;
+    }
+    cars.forEach((c) => applyCar(c));
+    // Physical contact only. Forecast/yield belongs to AI, never the driver's
+    // collision callback. The old 2.4m NPC / 3.8m car bubbles were invisible walls.
+    const occupied = (x: number, z: number, ignore = -1, yaw = 0) => {
+      const car = { x, z, yaw, model: cars[ignore]?.state.model };
+      return (
+        cars.some((c, i) => i !== ignore && carsOverlap(car, c.state)) ||
+        actors.some(
+          (a) =>
+            !(a.id === 15 && ownerHidden()) &&
+            circleHitsCar(car, a.walker.x, a.walker.z, 0.25),
+        )
+      );
+    };
+    const occupiedFoot = (x: number, z: number, ignore = -1) =>
+      cars.some((c, i) => i !== ignore && circleHitsCar(c.state, x, z, 0.3)) ||
+      actors.some((a) => Math.hypot(a.walker.x - x, a.walker.z - z) < 0.52);
+    const conversations = new ResidentConversations();
+    const publishConversation = () =>
+      window.dispatchEvent(
+        new CustomEvent('codeverse:conversation', {
+          detail: conversations.current ? { ...conversations.current } : null,
+        }),
+      );
+    const endConversation = () => {
+      const actor = actors.find((a) => a.id === conversations.current?.id);
+      if (actor) actor.brain = 'resting';
+      conversations.end();
+      publishConversation();
+    };
+    let playerFocus: Position2 = { x: 0, z: 18 };
+    let impactSpeed = 0;
+    return {
+      endConversation,
+      conversationAction(action: string, player: Position2) {
+        const actor = actors.find((a) => a.id === conversations.current?.id);
+        if (
+          !actor ||
+          Math.hypot(actor.walker.x - player.x, actor.walker.z - player.z) > 3.4
+        ) {
+          endConversation();
+          return false;
         }
-        const hour = (10 + clock / 600) % 24;
-        const candidates = plans
+        if (action === 'directions') {
+          conversations.directions(actor.walker);
+          publishConversation();
+          return true;
+        }
+        if (action === 'mark' && conversations.current?.destination) {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:waypoint', {
+              detail: conversations.current.destination,
+            }),
+          );
+        }
+        endConversation();
+        return false;
+      },
+      residentInteractions(player: Position2) {
+        if (driving || conversations.current) return [];
+        return actors
           .filter(
-            (p) =>
-              !actors.some((a) => a.id === p.id) &&
-              residentActive(p, hour) &&
-              Math.hypot(
-                (dormantResidents.get(p.id)?.walker.x ??
-                  p.route[p.id % p.route.length].x) - player.position.x,
-                (dormantResidents.get(p.id)?.walker.z ??
-                  p.route[p.id % p.route.length].z) - player.position.z,
-              ) < 115 &&
-              Math.hypot(
-                (dormantResidents.get(p.id)?.walker.x ??
-                  p.route[p.id % p.route.length].x) - player.position.x,
-                (dormantResidents.get(p.id)?.walker.z ??
-                  p.route[p.id % p.route.length].z) - player.position.z,
-              ) > 18,
+            (a) =>
+              a.id !== 15 &&
+              !a.seatId &&
+              a.root.isEnabled() &&
+              a.brain !== 'evading' &&
+              Math.hypot(a.walker.x - player.x, a.walker.z - player.z) < 2.6 &&
+              clearWalkSegment(player, a.walker),
           )
+          .map((a) => ({
+            kind: 'resident' as const,
+            hint: 'Local directions · E to talk, Escape to end',
+            id: `resident-${a.id}`,
+            position: a.walker,
+            radius: 2.6,
+            priority: 3,
+            directional: true,
+            label: `Talk to ${a.identity.name}`,
+            perform: () => {
+              if (
+                Math.hypot(a.walker.x - player.x, a.walker.z - player.z) >
+                  2.6 ||
+                !conversations.begin(a.id, a.activity, a.walker)
+              )
+                return false;
+              a.brain = 'conversing';
+              a.walker.speed = 0;
+              a.root.rotation.y = Math.atan2(
+                player.x - a.walker.x,
+                player.z - a.walker.z,
+              );
+              a.clips.find((g) => g.name === a.motion)?.stop();
+              a.clips.find((g) => g.name === 'Idle')?.start(true);
+              a.motion = 'Idle';
+              publishConversation();
+              return true;
+            },
+          }));
+      },
+      characterSource(key: 'hero' | 'adult01' | 'adult04' | 'adult07') {
+        return {
+          hero,
+          adult01: casualResident,
+          adult04,
+          adult07: jacketResident,
+        }[key];
+      },
+      get clock() {
+        return clock;
+      },
+      casters() {
+        return [
+          ...cars.flatMap((c) => c.root.getChildMeshes()),
+          ...actors.flatMap((a) => a.root.getChildMeshes()),
+        ];
+      },
+      get impactSpeed() {
+        return impactSpeed;
+      },
+      get driving() {
+        return driving;
+      },
+      get seatPose() {
+        return occupiedCar === 0 ? 'Sit' : 'SitUrban';
+      },
+      get vehicleGround() {
+        return cars[occupiedCar].root.position.y;
+      },
+      get model() {
+        return cars[occupiedCar].state.model ?? 'concept';
+      },
+      get steering() {
+        return cars[occupiedCar].steer;
+      },
+      get vehicle() {
+        return cars[occupiedCar].state;
+      },
+      availableVehicles(p: Position2) {
+        return cars
+          .map((c, i) => ({ c, i }))
+          .filter(
+            ({ c, i }) =>
+              i !== COMMUTER_TRIP.car &&
+              !c.traffic &&
+              !c.root.isDisposed() &&
+              c.root.isEnabled() &&
+              !(driving && i === occupiedCar),
+          )
+          .map(({ c, i }) => ({
+            id: i,
+            x: c.state.x,
+            z: c.state.z,
+            label: VEHICLE_SPECS[c.state.model ?? 'concept'].class,
+          }))
           .sort(
             (a, b) =>
-              Math.hypot(
-                a.route[0].x - player.position.x,
-                a.route[0].z - player.position.z,
-              ) -
-              Math.hypot(
-                b.route[0].x - player.position.x,
-                b.route[0].z - player.position.z,
-              ),
+              Math.hypot(p.x - a.x, p.z - a.z) -
+              Math.hypot(p.x - b.x, p.z - b.z),
           );
-        for (const plan of candidates) {
-          if (
-            actors.filter((a) => a.root.isEnabled()).length >=
-            populationCapacity(scene.getEngine().getFps())
-          )
-            break;
-          if (
-            actors.filter((a) => a.plan?.district === plan.district).length >=
-            populationBudget(plan.district, hour)
-          )
-            continue;
-          const start =
-            dormantResidents.get(plan.id)?.walker ??
-            plan.route[plan.id % plan.route.length];
-          if (
-            actors.filter(
-              (a) =>
-                Math.hypot(a.walker.x - start.x, a.walker.z - start.z) < 22,
-            ).length >= 5
-          )
-            continue;
-          if (occupiedFoot(start.x, start.z)) continue;
-          const camera = scene.activeCamera,
-            direction = camera?.getForwardRay().direction;
-          const dx = start.x - player.position.x,
-            dz = start.z - player.position.z,
-            d = Math.hypot(dx, dz);
-          if (
-            d < 18 ||
-            (d < 65 &&
-              direction &&
-              (dx * direction.x + dz * direction.z) / Math.max(0.001, d) > 0.25)
-          )
-            continue;
-          spawnActor(plan.id, plan.route, plan.activity, plan);
-        }
-      }
-
-      if (driving) {
-        cars[occupiedCar].state = stepCar(
-          cars[occupiedCar].state,
-          {
-            throttle:
-              Number(keys.has('w') || keys.has('arrowup')) -
-              Number(keys.has('s') || keys.has('arrowdown')),
-            steer:
-              Number(keys.has('d') || keys.has('arrowright')) -
-              Number(keys.has('a') || keys.has('arrowleft')),
-            brake: keys.has(' '),
-          },
-          dt,
-          (x, z, yaw) => occupied(x, z, occupiedCar, yaw),
-          (speed) => {
-            impactSpeed = Math.max(impactSpeed, speed);
-          },
+      },
+      nearby(p: Position2) {
+        if (driving) return false;
+        return this.availableVehicles(p).some(
+          (c) => Math.hypot(p.x - c.x, p.z - c.z) < 4.4,
         );
-      }
-      ownedCar.traffic =
-        journey.phase === 'driving' || journey.phase === 'parking';
-      for (let i = 1; i < cars.length; i++) {
-        const c = cars[i];
-        if (!c.traffic || (driving && i === occupiedCar)) continue;
-        const distance = Math.hypot(
-          c.state.x - player.position.x,
-          c.state.z - player.position.z,
-        );
-        c.lodTime += dt;
-        if (c.lodTime < (distance < 95 ? 0 : 0.35)) continue;
-        const step = c.lodTime;
-        c.lodTime = 0;
-        const obstacles = [
-          ...cars
-            .filter((other) => other !== c)
-            .map((other) => ({ ...other.state, radius: 1.85 })),
-          ...actors
-            .filter((a) => !(a.id === 15 && ownerHidden()))
-            .map((a) => ({ ...a.walker, radius: 0.3 })),
-          ...(!driving
-            ? [{ x: player.position.x, z: player.position.z, radius: 0.3 }]
-            : []),
-        ];
-        // A distant render/AI batch still needs bounded steering decisions at
-        // tight corners; holding one steering command for .35s overshoots the
-        // short turn samples and can leave a car facing a waypoint behind it.
-        for (let elapsed = 0; elapsed < step - 0.000001;) {
-          const h = Math.min(0.05, step - elapsed);
-          c.state = stepCar(
-            c.state,
-            trafficInput(c.state, c.ai, clock - step + elapsed, h, obstacles),
-            h,
-            (x, z, yaw) => occupied(x, z, i, yaw),
-          );
-          elapsed += h;
-        }
-      }
-      if (!driving)
-        for (const c of cars) {
-          const dx = player.position.x - c.state.x,
-            dz = player.position.z - c.state.z;
-          if (
-            Math.abs(dx * Math.cos(c.state.yaw) - dz * Math.sin(c.state.yaw)) <
-              1.25 &&
-            Math.abs(dx * Math.sin(c.state.yaw) + dz * Math.cos(c.state.yaw)) <
-              2.45
-          )
-            impactSpeed = Math.max(impactSpeed, Math.abs(c.state.speed));
-        }
-      cars.forEach((c, i) => {
-        c.steer = -(c.state.steering ?? 0);
-        c.roll +=
-          (c.state.speed * dt) /
-          ((c.state.model === 'concept' ? 0.34 : 0.37) * 0.86);
-        if (c.steeringWheel)
-          c.steeringWheel.node.rotationQuaternion =
-            c.steeringWheel.base.multiply(
-              B.Quaternion.RotationAxis(
-                new B.Vector3(
-                  0,
-                  c.state.model === 'concept' ? 1 : 0,
-                  c.state.model === 'concept' ? 0 : 1,
-                ),
-                c.steer * 2,
-              ),
-            );
-        applyCar(c, dt);
-        c.root.setEnabled(
-          vehicleRenderWanted(
-            Math.hypot(
-              c.state.x - player.position.x,
-              c.state.z - player.position.z,
-            ),
-            driving && i === occupiedCar,
-            c.root.isEnabled(),
-          ),
-        );
-        if (c.driver) {
-          const p = driverSeat(
-            c.state,
-            c.state.model ?? 'suv',
-            c.root.position.y,
-          );
-          c.driver.position.set(p.x, p.y, p.z);
-          c.driver.rotation.y = c.state.yaw;
-          c.driver.setEnabled(
-            c.root.isEnabled() &&
-              (c !== ownedCar ||
-                journey.phase === 'driving' ||
-                journey.phase === 'parking'),
-          );
-          const sit = c.driverClips?.find((g) => g.name === 'SitUrban');
-          if (sit)
-            sit.goToFrame(
-              sit.from +
-                Math.max(0, Math.min(1, ((c.steer * 2) / 0.9 + 1) / 2)) *
-                  (sit.to - sit.from),
-            );
-        }
-        for (const wheel of c.wheels) {
-          const base = wheel.front
-            ? B.Quaternion.RotationAxis(
-                new B.Vector3(
-                  0,
-                  c.state.model === 'concept' ? 0 : 1,
-                  c.state.model === 'concept' ? 1 : 0,
-                ),
-                c.steer,
-              ).multiply(wheel.base)
-            : wheel.base;
-          wheel.node.rotationQuaternion = base.multiply(
-            B.Quaternion.RotationAxis(new B.Vector3(1, 0, 0), c.roll),
-          );
-        }
-      });
-      if (driving) {
-        const car = cars[occupiedCar],
-          seat = driverSeat(
-            car.state,
-            car.state.model ?? 'concept',
-            car.root.position.y,
-          );
-        player.position.set(seat.x, seat.y, seat.z);
-        player.rotation.y = car.state.yaw;
-      }
-      for (const a of actors) {
-        const distance = Math.hypot(
-          a.walker.x - player.position.x,
-          a.walker.z - player.position.z,
-        );
-        if (distance >= 105 && a.seatId) {
-          const seat = CITY_SEATS.find((s) => s.id === a.seatId)!;
-          seatClaims.release(seat.id, `npc-${a.id}`);
-          a.seatId = undefined;
-          a.walker.x = seat.x + Math.sin(seat.yaw) * 1.3;
-          a.walker.z = seat.z + Math.cos(seat.yaw) * 1.3;
-          a.timer = 0;
-        }
-        a.root.setEnabled(distance < 110);
-        if (distance > 110) {
-          for (const g of a.clips) g.speedRatio = 0;
-        }
-        if (a.id === 15) {
-          // The owner is persistent across render LOD: a hidden body never
-          // leaves a stale pedestrian collider beside the departed vehicle.
-          const exit = safeExit(
-            ownedCar.state,
-            (x, z) =>
-              cars.some(
-                (c, i) =>
-                  i !== COMMUTER_TRIP.car && circleHitsCar(c.state, x, z, 0.3),
-              ) ||
-              actors.some(
-                (b) =>
-                  b !== a && Math.hypot(b.walker.x - x, b.walker.z - z) < 0.7,
-              ) ||
-              Math.hypot(player.position.x - x, player.position.z - z) < 0.7,
-          );
-          const last = a.route[a.route.length - 1];
-          const old = journey.phase;
-          journey.step(dt, {
-            atDoor: Math.hypot(a.walker.x - last.x, a.walker.z - last.z) < 0.3,
-            parked:
-              Math.hypot(ownedCar.state.x + 136, ownedCar.state.z + 195) <
-                0.8 && Math.abs(ownedCar.state.speed) < 0.3,
-            exitClear: !!exit,
-            distanceToParking: Math.hypot(
-              ownedCar.state.x + 136,
-              ownedCar.state.z + 195,
-            ),
-          });
-          if (old !== journey.phase && journey.phase === 'alighting') {
-            ownerExit = exit;
-            // Apply the parking brake; do not leave a frozen nonzero speed
-            // spinning the wheels after the trip stops receiving AI updates.
-            ownedCar.state.speed = 0;
-          }
-          ownedCar.traffic =
-            journey.phase === 'driving' || journey.phase === 'parking';
-          ownedCar.driver?.setEnabled(
-            ownedCar.root.isEnabled() && ownedCar.traffic,
-          );
-          if (
-            old !== journey.phase &&
-            journey.phase === 'on-foot' &&
-            ownerExit
-          ) {
-            a.route = [ownerExit, ...COMMUTER_TRIP.destinationWalk.slice(1)];
-            Object.assign(a.walker, {
-              ...ownerExit,
-              goal: 1,
-              wait: 0.4,
-              speed: 0,
-            });
-            a.root.scaling.setAll(1);
-            a.coarseTime = 0;
-          }
-          if (ownerHidden()) {
-            const p = driverSeat(
-              ownedCar.state,
-              ownedCar.state.model ?? 'hatch',
-              ownedCar.root.position.y,
-            );
-            const t = Math.min(1, journey.elapsed),
-              u = t * t * (3 - 2 * t);
-            const boarding = journey.phase === 'boarding',
-              leaving = journey.phase === 'alighting';
-            const door = boarding
-              ? COMMUTER_TRIP.approach.at(-1)!
-              : (ownerExit ?? exit ?? p);
-            const mix = boarding ? u : leaving ? 1 - u : 1;
-            a.root.position.set(
-              door.x + (p.x - door.x) * mix,
-              groundHeight(door.z, door.x) +
-                (p.y - groundHeight(door.z, door.x)) * mix,
-              door.z + (p.z - door.z) * mix,
-            );
-            a.root.rotation.y = ownedCar.state.yaw;
-            a.root.scaling.setAll(1 - 0.14 * mix);
-            a.root.setEnabled((boarding || leaving) && distance < 110);
-            a.walker.x = p.x;
-            a.walker.z = p.z;
-            a.walker.speed = 0;
-            const motion = leaving ? 'Idle' : 'SitUrban';
-            if (a.motion !== motion) {
-              a.clips.find((g) => g.name === a.motion)?.stop();
-              const g = a.clips.find((g) => g.name === motion);
-              g?.start(true);
-              a.motion = motion;
-            }
-            for (const g of a.clips)
-              g.speedRatio = motion === 'SitUrban' ? 0 : 1;
-            const sit = a.clips.find((g) => g.name === 'SitUrban');
-            if (motion === 'SitUrban' && sit)
-              sit.goToFrame((sit.from + sit.to) / 2);
-            continue;
-          }
-        }
-        const tier = simulationTier(distance);
-        a.coarseTime += dt;
-        if (tier === 'dormant') continue;
-        if (tier === 'coarse' && a.coarseTime < 0.2) continue;
-        const agentDt = Math.min(0.25, a.coarseTime);
-        a.coarseTime = 0;
-        a.timer += agentDt;
-        if (a.plan)
-          a.walker.dwell = residentDwell(a.plan, (10 + clock / 600) % 24);
-        const partner =
-          a.socialWith === undefined
-            ? undefined
-            : actors.find((b) => b.id === a.socialWith);
-        if (
-          a.socialWith !== undefined &&
-          (!partner ||
-            Math.hypot(
-              a.walker.x - partner.walker.x,
-              a.walker.z - partner.walker.z,
-            ) > 2.6 ||
-            a.walker.wait <= 0)
+      },
+      entryUnavailable(p: Position2, id: number) {
+        if (driving) return 'Already in a vehicle';
+        const c = cars[id];
+        return !c || !clearWalkSegment(p, c.state)
+          ? 'Approach from an open side'
+          : undefined;
+      },
+      exitUnavailable() {
+        if (!driving) return undefined;
+        if (Math.abs(cars[occupiedCar].state.speed) > 0.6)
+          return 'Stop the vehicle to exit';
+        return safeExit(cars[occupiedCar].state, (x, z) =>
+          occupiedFoot(x, z, occupiedCar),
         )
-          a.socialWith = undefined;
-        if (
-          !a.seatId &&
-          !a.socialWith &&
-          a.walker.wait > 1 &&
-          a.timer > 16 &&
-          a.id !== 15
-        ) {
-          const other = actors.find(
-            (b) =>
-              b !== a &&
-              b.id !== 15 &&
-              !b.seatId &&
-              b.socialWith === undefined &&
-              b.walker.wait > 0.5 &&
-              Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z) >
-                0.9 &&
-              Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z) <
-                2.3,
+          ? undefined
+          : 'Exit obstructed — move to a clear space';
+      },
+      blocks(p: Position2) {
+        return (
+          cars.some((c) => circleHitsCar(c.state, p.x, p.z, 0.3)) ||
+          actors.some(
+            (a) => Math.hypot(a.walker.x - p.x, a.walker.z - p.z) < 0.5,
+          )
+        );
+      },
+      interact(player: B.TransformNode, vehicleId?: number) {
+        if (driving) {
+          if (Math.abs(cars[occupiedCar].state.speed) > 0.6) return;
+          const exit = safeExit(cars[occupiedCar].state, (x, z) =>
+            occupiedFoot(x, z, occupiedCar),
           );
-          if (other) {
-            a.socialWith = other.id;
-            other.socialWith = a.id;
-            a.walker.wait = other.walker.wait = 5 + (a.id % 4);
-            a.timer = other.timer = 0;
-          }
+          if (!exit) return;
+          player.position.set(exit.x, groundHeight(exit.z, exit.x), exit.z);
+          player.setEnabled(true);
+          player.scaling.setAll(1);
+          driving = false;
+          cars[occupiedCar].state.speed = 0;
+        } else if (this.nearby(player.position)) {
+          const target = this.availableVehicles(player.position).find(
+            (c) =>
+              (vehicleId === undefined || c.id === vehicleId) &&
+              Math.hypot(player.position.x - c.x, player.position.z - c.z) <
+                4.4,
+          );
+          if (!target || this.entryUnavailable(player.position, target.id))
+            return;
+          occupiedCar = target.id;
+          driving = true;
+          player.setEnabled(true);
+          player.scaling.setAll(0.86);
+          player.rotation.y = cars[occupiedCar].state.yaw;
         }
-        if (a.seatId) {
-          const seat = CITY_SEATS.find((s) => s.id === a.seatId)!;
-          a.walker.x += (seat.x - a.walker.x) * (1 - Math.exp(-agentDt * 7));
-          a.walker.z += (seat.z - a.walker.z) * (1 - Math.exp(-agentDt * 7));
-          a.walker.yaw = seat.yaw;
-          a.walker.speed = 0;
-          if (a.timer > 18) {
-            const exit = {
-              x: seat.x + Math.sin(seat.yaw) * 1.25,
-              z: seat.z + Math.cos(seat.yaw) * 1.25,
-            };
-            if (!occupiedFoot(exit.x, exit.z)) {
-              seatClaims.release(seat.id, `npc-${a.id}`);
-              a.standFrom = {
-                x: a.root.position.x,
-                y: a.root.position.y,
-                z: a.root.position.z,
-              };
-              a.seatId = undefined;
-              a.walker.x = exit.x;
-              a.walker.z = exit.z;
-              a.walker.wait = 1;
-              a.timer = 0;
+      },
+      reset(player: B.TransformNode) {
+        cars[occupiedCar].state.speed = 0;
+        driving = false;
+        occupiedCar = 0;
+        player.scaling.setAll(1);
+        player.setEnabled(true);
+        cars[occupiedCar].state = {
+          x: 18,
+          z: 21.5,
+          yaw: Math.PI / 2,
+          speed: 0,
+          model: 'concept',
+        };
+        applyCar(cars[occupiedCar]);
+      },
+      update(
+        dt: number,
+        keys: Set<string>,
+        player: B.TransformNode,
+        paused: boolean,
+      ) {
+        impactSpeed = 0;
+        playerFocus = { x: player.position.x, z: player.position.z };
+        if (paused) {
+          for (const a of actors)
+            for (const g of a.clips)
+              g.speedRatio =
+                conversations.current?.id === a.id && g.name === 'Idle' ? 1 : 0;
+          return;
+        }
+        clock += dt;
+        populationTick += dt;
+        if (populationTick > 1) {
+          populationTick = 0;
+          for (let k = actors.length - 1; k >= 0; k--) {
+            const a = actors[k];
+            if (
+              a.plan &&
+              Math.hypot(
+                a.walker.x - player.position.x,
+                a.walker.z - player.position.z,
+              ) > 165
+            ) {
+              dormantResidents.set(a.id, {
+                walker: { ...a.walker },
+                timer: a.timer,
+              });
+              disposeActor(a);
+              actors.splice(k, 1);
             }
           }
-        } else {
-          if (a.id !== 15 && a.walker.wait > 0.4 && a.timer > 14) {
-            const seat = CITY_SEATS.find(
-              (s) =>
-                Math.hypot(s.x - a.walker.x, s.z - a.walker.z) < 2.1 &&
-                !seatClaims.owner(s.id),
+          const hour = (10 + clock / 600) % 24;
+          const candidates = plans
+            .filter(
+              (p) =>
+                !actors.some((a) => a.id === p.id) &&
+                residentActive(p, hour) &&
+                Math.hypot(
+                  (dormantResidents.get(p.id)?.walker.x ??
+                    p.route[p.id % p.route.length].x) - player.position.x,
+                  (dormantResidents.get(p.id)?.walker.z ??
+                    p.route[p.id % p.route.length].z) - player.position.z,
+                ) < 115 &&
+                Math.hypot(
+                  (dormantResidents.get(p.id)?.walker.x ??
+                    p.route[p.id % p.route.length].x) - player.position.x,
+                  (dormantResidents.get(p.id)?.walker.z ??
+                    p.route[p.id % p.route.length].z) - player.position.z,
+                ) > 18,
+            )
+            .sort(
+              (a, b) =>
+                Math.hypot(
+                  a.route[0].x - player.position.x,
+                  a.route[0].z - player.position.z,
+                ) -
+                Math.hypot(
+                  b.route[0].x - player.position.x,
+                  b.route[0].z - player.position.z,
+                ),
+            );
+          for (const plan of candidates) {
+            if (
+              actors.filter((a) => a.root.isEnabled()).length >=
+              populationCapacity(scene.getEngine().getFps())
+            )
+              break;
+            if (
+              actors.filter((a) => a.plan?.district === plan.district).length >=
+              populationBudget(plan.district, hour)
+            )
+              continue;
+            const start =
+              dormantResidents.get(plan.id)?.walker ??
+              plan.route[plan.id % plan.route.length];
+            if (
+              actors.filter(
+                (a) =>
+                  Math.hypot(a.walker.x - start.x, a.walker.z - start.z) < 22,
+              ).length >= 5
+            )
+              continue;
+            if (occupiedFoot(start.x, start.z)) continue;
+            const camera = scene.activeCamera,
+              direction = camera?.getForwardRay().direction;
+            const dx = start.x - player.position.x,
+              dz = start.z - player.position.z,
+              d = Math.hypot(dx, dz);
+            if (
+              d < 18 ||
+              (d < 65 &&
+                direction &&
+                (dx * direction.x + dz * direction.z) / Math.max(0.001, d) >
+                  0.25)
+            )
+              continue;
+            spawnActor(plan.id, plan.route, plan.activity, plan);
+          }
+        }
+
+        if (driving) {
+          cars[occupiedCar].state = stepCar(
+            cars[occupiedCar].state,
+            {
+              throttle:
+                Number(keys.has('w') || keys.has('arrowup')) -
+                Number(keys.has('s') || keys.has('arrowdown')),
+              steer:
+                Number(keys.has('d') || keys.has('arrowright')) -
+                Number(keys.has('a') || keys.has('arrowleft')),
+              brake: keys.has(' '),
+            },
+            dt,
+            (x, z, yaw) => occupied(x, z, occupiedCar, yaw),
+            (speed) => {
+              impactSpeed = Math.max(impactSpeed, speed);
+            },
+          );
+        }
+        ownedCar.traffic =
+          journey.phase === 'driving' || journey.phase === 'parking';
+        for (let i = 1; i < cars.length; i++) {
+          const c = cars[i];
+          if (!c.traffic || (driving && i === occupiedCar)) continue;
+          const distance = Math.hypot(
+            c.state.x - player.position.x,
+            c.state.z - player.position.z,
+          );
+          c.lodTime += dt;
+          if (c.lodTime < (distance < 95 ? 0 : 0.35)) continue;
+          const step = c.lodTime;
+          c.lodTime = 0;
+          const obstacles = [
+            ...cars
+              .filter((other) => other !== c)
+              .map((other) => ({ ...other.state, radius: 1.85 })),
+            ...actors
+              .filter((a) => !(a.id === 15 && ownerHidden()))
+              .map((a) => ({ ...a.walker, radius: 0.3 })),
+            ...(!driving
+              ? [{ x: player.position.x, z: player.position.z, radius: 0.3 }]
+              : []),
+          ];
+          // A distant render/AI batch still needs bounded steering decisions at
+          // tight corners; holding one steering command for .35s overshoots the
+          // short turn samples and can leave a car facing a waypoint behind it.
+          for (let elapsed = 0; elapsed < step - 0.000001;) {
+            const h = Math.min(0.05, step - elapsed);
+            c.state = stepCar(
+              c.state,
+              trafficInput(c.state, c.ai, clock - step + elapsed, h, obstacles),
+              h,
+              (x, z, yaw) => occupied(x, z, i, yaw),
+            );
+            elapsed += h;
+          }
+        }
+        if (!driving)
+          for (const c of cars) {
+            const dx = player.position.x - c.state.x,
+              dz = player.position.z - c.state.z;
+            if (
+              Math.abs(
+                dx * Math.cos(c.state.yaw) - dz * Math.sin(c.state.yaw),
+              ) < 1.25 &&
+              Math.abs(
+                dx * Math.sin(c.state.yaw) + dz * Math.cos(c.state.yaw),
+              ) < 2.45
+            )
+              impactSpeed = Math.max(impactSpeed, Math.abs(c.state.speed));
+          }
+        cars.forEach((c, i) => {
+          c.steer = -(c.state.steering ?? 0);
+          c.roll +=
+            (c.state.speed * dt) /
+            ((c.state.model === 'concept' ? 0.34 : 0.37) * 0.86);
+          if (c.steeringWheel)
+            c.steeringWheel.node.rotationQuaternion =
+              c.steeringWheel.base.multiply(
+                B.Quaternion.RotationAxis(
+                  new B.Vector3(
+                    0,
+                    c.state.model === 'concept' ? 1 : 0,
+                    c.state.model === 'concept' ? 0 : 1,
+                  ),
+                  c.steer * 2,
+                ),
+              );
+          applyCar(c, dt);
+          c.root.setEnabled(
+            vehicleRenderWanted(
+              Math.hypot(
+                c.state.x - player.position.x,
+                c.state.z - player.position.z,
+              ),
+              driving && i === occupiedCar,
+              c.root.isEnabled(),
+            ),
+          );
+          if (c.driver) {
+            const p = driverSeat(
+              c.state,
+              c.state.model ?? 'suv',
+              c.root.position.y,
+            );
+            c.driver.position.set(p.x, p.y, p.z);
+            c.driver.rotation.y = c.state.yaw;
+            c.driver.setEnabled(
+              c.root.isEnabled() &&
+                (c !== ownedCar ||
+                  journey.phase === 'driving' ||
+                  journey.phase === 'parking'),
+            );
+            const sit = c.driverClips?.find((g) => g.name === 'SitUrban');
+            if (sit)
+              sit.goToFrame(
+                sit.from +
+                  Math.max(0, Math.min(1, ((c.steer * 2) / 0.9 + 1) / 2)) *
+                    (sit.to - sit.from),
+              );
+          }
+          for (const wheel of c.wheels) {
+            const base = wheel.front
+              ? B.Quaternion.RotationAxis(
+                  new B.Vector3(
+                    0,
+                    c.state.model === 'concept' ? 0 : 1,
+                    c.state.model === 'concept' ? 1 : 0,
+                  ),
+                  c.steer,
+                ).multiply(wheel.base)
+              : wheel.base;
+            wheel.node.rotationQuaternion = base.multiply(
+              B.Quaternion.RotationAxis(new B.Vector3(1, 0, 0), c.roll),
+            );
+          }
+        });
+        if (driving) {
+          const car = cars[occupiedCar],
+            seat = driverSeat(
+              car.state,
+              car.state.model ?? 'concept',
+              car.root.position.y,
+            );
+          player.position.set(seat.x, seat.y, seat.z);
+          player.rotation.y = car.state.yaw;
+        }
+        for (const a of actors) {
+          const distance = Math.hypot(
+            a.walker.x - player.position.x,
+            a.walker.z - player.position.z,
+          );
+          if (distance >= 105 && a.seatId) {
+            const seat = CITY_SEATS.find((s) => s.id === a.seatId)!;
+            seatClaims.release(seat.id, `npc-${a.id}`);
+            a.seatId = undefined;
+            a.walker.x = seat.x + Math.sin(seat.yaw) * 1.3;
+            a.walker.z = seat.z + Math.cos(seat.yaw) * 1.3;
+            a.timer = 0;
+          }
+          a.root.setEnabled(distance < 110);
+          if (distance > 110) {
+            for (const g of a.clips) g.speedRatio = 0;
+          }
+          if (a.id === 15) {
+            // The owner is persistent across render LOD: a hidden body never
+            // leaves a stale pedestrian collider beside the departed vehicle.
+            const exit = safeExit(
+              ownedCar.state,
+              (x, z) =>
+                cars.some(
+                  (c, i) =>
+                    i !== COMMUTER_TRIP.car &&
+                    circleHitsCar(c.state, x, z, 0.3),
+                ) ||
+                actors.some(
+                  (b) =>
+                    b !== a && Math.hypot(b.walker.x - x, b.walker.z - z) < 0.7,
+                ) ||
+                Math.hypot(player.position.x - x, player.position.z - z) < 0.7,
+            );
+            const last = a.route[a.route.length - 1];
+            const old = journey.phase;
+            journey.step(dt, {
+              atDoor:
+                Math.hypot(a.walker.x - last.x, a.walker.z - last.z) < 0.3,
+              parked:
+                Math.hypot(ownedCar.state.x + 136, ownedCar.state.z + 195) <
+                  0.8 && Math.abs(ownedCar.state.speed) < 0.3,
+              exitClear: !!exit,
+              distanceToParking: Math.hypot(
+                ownedCar.state.x + 136,
+                ownedCar.state.z + 195,
+              ),
+            });
+            if (old !== journey.phase && journey.phase === 'alighting') {
+              ownerExit = exit;
+              // Apply the parking brake; do not leave a frozen nonzero speed
+              // spinning the wheels after the trip stops receiving AI updates.
+              ownedCar.state.speed = 0;
+            }
+            ownedCar.traffic =
+              journey.phase === 'driving' || journey.phase === 'parking';
+            ownedCar.driver?.setEnabled(
+              ownedCar.root.isEnabled() && ownedCar.traffic,
             );
             if (
-              seat &&
-              a.clips.some((g) => g.name === 'SitBench') &&
-              seatClaims.claim(seat.id, `npc-${a.id}`)
+              old !== journey.phase &&
+              journey.phase === 'on-foot' &&
+              ownerExit
             ) {
-              a.seatId = seat.id;
-              a.timer = 0;
+              a.route = [ownerExit, ...COMMUTER_TRIP.destinationWalk.slice(1)];
+              Object.assign(a.walker, {
+                ...ownerExit,
+                goal: 1,
+                wait: 0.4,
+                speed: 0,
+              });
+              a.root.scaling.setAll(1);
+              a.coarseTime = 0;
+            }
+            if (ownerHidden()) {
+              const p = driverSeat(
+                ownedCar.state,
+                ownedCar.state.model ?? 'hatch',
+                ownedCar.root.position.y,
+              );
+              const t = Math.min(1, journey.elapsed),
+                u = t * t * (3 - 2 * t);
+              const boarding = journey.phase === 'boarding',
+                leaving = journey.phase === 'alighting';
+              const door = boarding
+                ? COMMUTER_TRIP.approach.at(-1)!
+                : (ownerExit ?? exit ?? p);
+              const mix = boarding ? u : leaving ? 1 - u : 1;
+              a.root.position.set(
+                door.x + (p.x - door.x) * mix,
+                groundHeight(door.z, door.x) +
+                  (p.y - groundHeight(door.z, door.x)) * mix,
+                door.z + (p.z - door.z) * mix,
+              );
+              a.root.rotation.y = ownedCar.state.yaw;
+              a.root.scaling.setAll(1 - 0.14 * mix);
+              a.root.setEnabled((boarding || leaving) && distance < 110);
+              a.walker.x = p.x;
+              a.walker.z = p.z;
+              a.walker.speed = 0;
+              const motion = leaving ? 'Idle' : 'SitUrban';
+              if (a.motion !== motion) {
+                a.clips.find((g) => g.name === a.motion)?.stop();
+                const g = a.clips.find((g) => g.name === motion);
+                g?.start(true);
+                a.motion = motion;
+              }
+              for (const g of a.clips)
+                g.speedRatio = motion === 'SitUrban' ? 0 : 1;
+              const sit = a.clips.find((g) => g.name === 'SitUrban');
+              if (motion === 'SitUrban' && sit)
+                sit.goToFrame((sit.from + sit.to) / 2);
+              continue;
             }
           }
-          const target = a.route[a.walker.goal],
-            len = Math.hypot(target.x - a.walker.x, target.z - a.walker.z) || 1;
-          const next = {
-            x: a.walker.x + ((target.x - a.walker.x) / len) * 0.6,
-            z: a.walker.z + ((target.z - a.walker.z) / len) * 0.6,
-          };
-          // Hold at a curb on red; once crossing, finish rather than freezing
-          // in the carriageway when the phase changes.
-          const road = (p: Position2) => roadDistance(p.x, p.z);
-          const waitSignal =
-            road(a.walker) > 0.05 &&
-            road(next) < 0.4 &&
-            !crossingAllowed(clock, a.walker);
-          if (waitSignal) a.walker.speed = 0;
-          else
-            stepWalker(a.walker, a.route, agentDt, [
-              player.position,
-              ...actors.filter((b) => b !== a).map((b) => b.walker),
-              ...cars
-                .filter((c) => !(a.id === 15 && c === ownedCar))
-                .map((c) => ({ ...c.state, radius: 2.2 })),
-            ]);
-        }
-        // An approaching car elicits a lateral step/run onto free ground,
-        // rather than stopping the driver's car metres from the person.
-        if (!a.seatId) {
+          const tier = simulationTier(distance);
+          a.coarseTime += dt;
+          if (tier === 'dormant') {
+            a.brain = 'dormant';
+            a.coarseTime = 0;
+            continue;
+          }
+          if (tier === 'coarse' && a.coarseTime < 0.2) continue;
+          const agentDt = Math.min(0.25, a.coarseTime);
+          a.coarseTime = 0;
+          a.timer += agentDt;
+          if (a.plan)
+            a.walker.dwell = residentDwell(a.plan, (10 + clock / 600) % 24);
+          const partner =
+            a.socialWith === undefined
+              ? undefined
+              : actors.find((b) => b.id === a.socialWith);
+          if (
+            a.socialWith !== undefined &&
+            (!partner ||
+              Math.hypot(
+                a.walker.x - partner.walker.x,
+                a.walker.z - partner.walker.z,
+              ) > 2.6 ||
+              a.walker.wait <= 0)
+          )
+            a.socialWith = undefined;
+          if (
+            !a.seatId &&
+            !a.socialWith &&
+            a.walker.wait > 1 &&
+            a.timer > 16 &&
+            a.id !== 15
+          ) {
+            const other = actors.find(
+              (b) =>
+                b !== a &&
+                b.id !== 15 &&
+                !b.seatId &&
+                b.socialWith === undefined &&
+                b.walker.wait > 0.5 &&
+                Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z) >
+                  0.9 &&
+                Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z) <
+                  2.3,
+            );
+            if (other) {
+              a.socialWith = other.id;
+              other.socialWith = a.id;
+              a.walker.wait = other.walker.wait = 5 + (a.id % 4);
+              a.timer = other.timer = 0;
+            }
+          }
           const threat = cars.find((c) => {
             const dx = a.walker.x - c.state.x,
               dz = a.walker.z - c.state.z;
@@ -1186,176 +1301,272 @@ export async function createCityLife(
               ) < 1.65
             );
           });
-          if (threat) {
-            const side =
-              (a.walker.x - threat.state.x) * Math.cos(threat.state.yaw) -
-                (a.walker.z - threat.state.z) * Math.sin(threat.state.yaw) >=
-              0
-                ? 1
-                : -1;
-            const dx = Math.cos(threat.state.yaw) * side * dt * 2.6,
-              dz = -Math.sin(threat.state.yaw) * side * dt * 2.6;
-            const next = moveWithCollision(a.walker, dx, dz);
-            a.walker.speed =
-              Math.hypot(next.x - a.walker.x, next.z - a.walker.z) /
-              Math.max(dt, 0.001);
-            if (a.walker.speed > 0.1) a.walker.yaw = Math.atan2(dx, dz);
-            a.walker.x = next.x;
-            a.walker.z = next.z;
-            a.walker.wait = 0.5;
+          a.brain = residentState({
+            distance,
+            moving: a.walker.speed > 0.1,
+            seated: !!a.seatId,
+            social: a.socialWith !== undefined,
+            signal: false,
+            danger: !!threat && !a.seatId,
+            conversation: false,
+            playerNear: distance < 3,
+          });
+          if (a.seatId) {
+            const seat = CITY_SEATS.find((s) => s.id === a.seatId)!;
+            a.walker.x += (seat.x - a.walker.x) * (1 - Math.exp(-agentDt * 7));
+            a.walker.z += (seat.z - a.walker.z) * (1 - Math.exp(-agentDt * 7));
+            a.walker.yaw = seat.yaw;
+            a.walker.speed = 0;
+            if (a.timer > 18) {
+              const exit = {
+                x: seat.x + Math.sin(seat.yaw) * 1.25,
+                z: seat.z + Math.cos(seat.yaw) * 1.25,
+              };
+              if (!occupiedFoot(exit.x, exit.z)) {
+                seatClaims.release(seat.id, `npc-${a.id}`);
+                a.standFrom = {
+                  x: a.root.position.x,
+                  y: a.root.position.y,
+                  z: a.root.position.z,
+                };
+                a.seatId = undefined;
+                a.walker.x = exit.x;
+                a.walker.z = exit.z;
+                a.walker.wait = 1;
+                a.timer = 0;
+              }
+            }
+          } else if (a.brain !== 'evading') {
+            if (a.id !== 15 && a.walker.wait > 0.4 && a.timer > 14) {
+              const seat = CITY_SEATS.find(
+                (s) =>
+                  Math.hypot(s.x - a.walker.x, s.z - a.walker.z) < 2.1 &&
+                  !seatClaims.owner(s.id),
+              );
+              if (
+                seat &&
+                a.clips.some((g) => g.name === 'SitBench') &&
+                seatClaims.claim(seat.id, `npc-${a.id}`)
+              ) {
+                a.seatId = seat.id;
+                a.timer = 0;
+              }
+            }
+            const target = a.route[a.walker.goal],
+              len =
+                Math.hypot(target.x - a.walker.x, target.z - a.walker.z) || 1;
+            const next = {
+              x: a.walker.x + ((target.x - a.walker.x) / len) * 0.6,
+              z: a.walker.z + ((target.z - a.walker.z) / len) * 0.6,
+            };
+            // Hold at a curb on red; once crossing, finish rather than freezing
+            // in the carriageway when the phase changes.
+            const road = (p: Position2) => roadDistance(p.x, p.z);
+            const waitSignal =
+              road(a.walker) > 0.05 &&
+              road(next) < 0.4 &&
+              !crossingAllowed(clock, a.walker);
+            if (waitSignal) {
+              a.walker.speed = 0;
+              a.brain = 'waiting';
+            } else
+              stepWalker(a.walker, a.route, agentDt, [
+                player.position,
+                ...actors.filter((b) => b !== a).map((b) => b.walker),
+                ...cars
+                  .filter((c) => !(a.id === 15 && c === ownedCar))
+                  .map((c) => ({ ...c.state, radius: 2.2 })),
+              ]);
           }
-        }
-        a.root.position.set(
-          a.walker.x,
-          groundHeight(a.walker.z, a.walker.x) +
-            (a.seatId
-              ? CITY_SEATS.find((s) => s.id === a.seatId)!.height - 0.55
-              : 0),
-          a.walker.z,
-        );
-        if (a.standFrom) {
-          const t = Math.min(1, a.timer / 0.7),
-            u = t * t * (3 - 2 * t),
-            target = a.root.position.clone();
+          // An approaching car elicits a lateral step/run onto free ground,
+          // rather than stopping the driver's car metres from the person.
+          if (!a.seatId) {
+            if (threat) {
+              const side =
+                (a.walker.x - threat.state.x) * Math.cos(threat.state.yaw) -
+                  (a.walker.z - threat.state.z) * Math.sin(threat.state.yaw) >=
+                0
+                  ? 1
+                  : -1;
+              const dx = Math.cos(threat.state.yaw) * side * dt * 2.6,
+                dz = -Math.sin(threat.state.yaw) * side * dt * 2.6;
+              const next = moveWithCollision(a.walker, dx, dz);
+              a.walker.speed =
+                Math.hypot(next.x - a.walker.x, next.z - a.walker.z) /
+                Math.max(dt, 0.001);
+              if (a.walker.speed > 0.1) a.walker.yaw = Math.atan2(dx, dz);
+              a.walker.x = next.x;
+              a.walker.z = next.z;
+              a.walker.wait = 0.5;
+            }
+          }
           a.root.position.set(
-            a.standFrom.x + (target.x - a.standFrom.x) * u,
-            a.standFrom.y + (target.y - a.standFrom.y) * u,
-            a.standFrom.z + (target.z - a.standFrom.z) * u,
+            a.walker.x,
+            groundHeight(a.walker.z, a.walker.x) +
+              (a.seatId
+                ? CITY_SEATS.find((s) => s.id === a.seatId)!.height - 0.55
+                : 0),
+            a.walker.z,
           );
-          if (t === 1) a.standFrom = undefined;
-        }
-        const turn = Math.atan2(
-          Math.sin(a.walker.yaw - a.root.rotation.y),
-          Math.cos(a.walker.yaw - a.root.rotation.y),
-        );
-        a.root.rotation.y += turn * (1 - Math.exp(-dt * 9));
-        // During a destination dwell, look toward the adjacent shop/garden
-        // instead of frozen identical straight-ahead idles on every circuit.
-        if (a.walker.wait > 0.4 && !a.seatId) {
-          const look = a.walker.yaw + Math.sin(a.walker.goal * 1.7) * 0.65;
-          const delta = Math.atan2(
-            Math.sin(look - a.root.rotation.y),
-            Math.cos(look - a.root.rotation.y),
-          );
-          a.root.rotation.y += delta * (1 - Math.exp(-dt * 2));
-        }
-        if (a.seatId)
-          a.root.rotation.y = CITY_SEATS.find((s) => s.id === a.seatId)!.yaw;
-        const social = actors.find((b) => b.id === a.socialWith);
-        if (social && a.walker.wait > 0 && !a.seatId) {
-          const yaw = Math.atan2(
-            social.walker.x - a.walker.x,
-            social.walker.z - a.walker.z,
-          );
-          const delta = Math.atan2(
-            Math.sin(yaw - a.root.rotation.y),
-            Math.cos(yaw - a.root.rotation.y),
-          );
-          a.root.rotation.y += delta * (1 - Math.exp(-dt * 3));
-        }
-        const checkingPhone =
-          !!a.phone &&
-          !a.seatId &&
-          !a.socialWith &&
-          a.walker.wait > 0.7 &&
-          a.walker.speed < 0.1 &&
-          (a.id + a.walker.goal) % 3 === 0;
-        a.phone?.setEnabled(checkingPhone);
-        const motion = checkingPhone
-          ? 'Phone'
-          : a.seatId
-            ? 'SitBench'
-            : a.walker.speed > 1.8
-              ? 'Run'
-              : a.walker.speed > 0.1
-                ? 'Walk'
-                : 'Idle';
-        if (motion !== a.motion) {
-          a.clips.find((g) => g.name === a.motion)?.stop();
-          const next = a.clips.find((g) => g.name === motion);
-          if (next) {
-            next.enableBlending = true;
-            next.start(true);
-            if (motion === 'SitBench') next.goToFrame(next.from);
+          if (a.standFrom) {
+            const t = Math.min(1, a.timer / 0.7),
+              u = t * t * (3 - 2 * t),
+              target = a.root.position.clone();
+            a.root.position.set(
+              a.standFrom.x + (target.x - a.standFrom.x) * u,
+              a.standFrom.y + (target.y - a.standFrom.y) * u,
+              a.standFrom.z + (target.z - a.standFrom.z) * u,
+            );
+            if (t === 1) a.standFrom = undefined;
           }
-          a.motion = motion;
+          const turn = Math.atan2(
+            Math.sin(a.walker.yaw - a.root.rotation.y),
+            Math.cos(a.walker.yaw - a.root.rotation.y),
+          );
+          a.root.rotation.y += turn * (1 - Math.exp(-dt * 9));
+          // During a destination dwell, look toward the adjacent shop/garden
+          // instead of frozen identical straight-ahead idles on every circuit.
+          if (a.walker.wait > 0.4 && !a.seatId) {
+            const look =
+              a.brain === 'observing' &&
+              clearWalkSegment(a.walker, player.position)
+                ? Math.atan2(
+                    player.position.x - a.walker.x,
+                    player.position.z - a.walker.z,
+                  )
+                : a.walker.yaw + Math.sin(a.walker.goal * 1.7) * 0.65;
+            const delta = Math.atan2(
+              Math.sin(look - a.root.rotation.y),
+              Math.cos(look - a.root.rotation.y),
+            );
+            a.root.rotation.y += delta * (1 - Math.exp(-dt * 2));
+          }
+          if (a.seatId)
+            a.root.rotation.y = CITY_SEATS.find((s) => s.id === a.seatId)!.yaw;
+          const social = actors.find((b) => b.id === a.socialWith);
+          if (social && a.walker.wait > 0 && !a.seatId) {
+            const yaw = Math.atan2(
+              social.walker.x - a.walker.x,
+              social.walker.z - a.walker.z,
+            );
+            const delta = Math.atan2(
+              Math.sin(yaw - a.root.rotation.y),
+              Math.cos(yaw - a.root.rotation.y),
+            );
+            a.root.rotation.y += delta * (1 - Math.exp(-dt * 3));
+          }
+          const checkingPhone =
+            !!a.phone &&
+            !a.seatId &&
+            !a.socialWith &&
+            a.walker.wait > 0.7 &&
+            a.walker.speed < 0.1 &&
+            (a.id + a.walker.goal) % 3 === 0;
+          a.phone?.setEnabled(checkingPhone);
+          const motion = checkingPhone
+            ? 'Phone'
+            : a.seatId
+              ? 'SitBench'
+              : a.walker.speed > 1.8
+                ? 'Run'
+                : a.walker.speed > 0.1
+                  ? 'Walk'
+                  : 'Idle';
+          if (motion !== a.motion) {
+            a.clips.find((g) => g.name === a.motion)?.stop();
+            const next = a.clips.find((g) => g.name === motion);
+            if (next) {
+              next.enableBlending = true;
+              next.start(true);
+              if (motion === 'SitBench') next.goToFrame(next.from);
+            }
+            a.motion = motion;
+          }
+          for (const clip of a.clips)
+            clip.speedRatio =
+              distance > 110
+                ? 0
+                : motion === 'Run'
+                  ? Math.max(0.2, a.walker.speed / 2.88)
+                  : motion === 'Walk'
+                    ? Math.max(0.1, a.walker.speed / 1.012)
+                    : 1;
         }
-        for (const clip of a.clips)
-          clip.speedRatio =
-            distance > 110
-              ? 0
-              : motion === 'Run'
-                ? Math.max(0.2, a.walker.speed / 2.88)
-                : motion === 'Walk'
-                  ? Math.max(0.1, a.walker.speed / 1.012)
-                  : 1;
-      }
-    },
-    diagnostics() {
-      return {
-        driving,
-        commuter: {
-          phase: journey.phase,
-          elapsed: journey.elapsed,
-          owner: COMMUTER_TRIP.owner,
-          vehicle: COMMUTER_TRIP.car,
-          parkingOwner:
-            journey.parking.owner(COMMUTER_TRIP.destination) ?? null,
-        },
-        clock,
-        hour: (10 + clock / 600) % 24,
-        vehicles: cars.map((c, i) => ({
-          ...c.state,
-          traffic: c.traffic,
-          role: c.role,
-          aiGoal: c.ai.goal,
-          aiTarget: c.ai.route[c.ai.goal],
-          hasDriver: !!c.driver,
-          waiting: c.ai.waiting,
-          blockedFor: c.ai.blockedFor,
-          driver: c.driver?.isEnabled() ?? false,
-          visible: c.root.isEnabled(),
-          occupied: driving && i === occupiedCar,
-          model: i === 0 ? 'concept' : i % 2 ? 'touring-suv' : 'metro-hatch',
-        })),
-        pedestrians: actors.map((a) => ({
-          ...a.walker,
-          motion: a.motion,
-          activity: a.seatId
-            ? 'seated'
-            : a.motion === 'Phone'
-              ? 'phone'
-              : a.socialWith !== undefined
-                ? 'social'
-                : a.walker.wait > 0
-                  ? 'resting'
-                  : a.activity,
-          seat: a.seatId ?? null,
-          id: a.id,
-          visible: a.root.isEnabled(),
-          appearance: a.appearance,
-          district: a.plan?.district,
-          socialWith: a.socialWith ?? null,
-        })),
-      };
-    },
-    dispose() {
-      // Retire borrowers before the containers that own their shared materials.
-      for (const a of actors) disposeActor(a);
-      for (const c of cars) {
-        c.root.dispose();
-        c.driver?.dispose();
-        c.driverClips?.forEach((g) => g.dispose());
-      }
-      carAsset.dispose();
-      suvAsset.dispose();
-      hatchAsset.dispose();
-      pedestrianAsset.dispose();
-      adult04.dispose();
-      adult08.dispose();
-      jacketResident.dispose();
-      casualResident.dispose();
-      libraryResidents.forEach((a) => a.dispose());
-    },
-  };
+      },
+      diagnostics() {
+        return {
+          driving,
+          commuter: {
+            phase: journey.phase,
+            elapsed: journey.elapsed,
+            owner: COMMUTER_TRIP.owner,
+            vehicle: COMMUTER_TRIP.car,
+            parkingOwner:
+              journey.parking.owner(COMMUTER_TRIP.destination) ?? null,
+          },
+          clock,
+          unavailableOptionalResidents: [...unavailableOptionalResidents],
+          hour: (10 + clock / 600) % 24,
+          vehicles: cars.map((c, i) => ({
+            ...c.state,
+            traffic: c.traffic,
+            role: c.role,
+            aiGoal: c.ai.goal,
+            aiTarget: c.ai.route[c.ai.goal],
+            hasDriver: !!c.driver,
+            waiting: c.ai.waiting,
+            blockedFor: c.ai.blockedFor,
+            driver: c.driver?.isEnabled() ?? false,
+            visible: c.root.isEnabled(),
+            occupied: driving && i === occupiedCar,
+            model: i === 0 ? 'concept' : i % 2 ? 'touring-suv' : 'metro-hatch',
+          })),
+          pedestrians: actors.map((a) => ({
+            ...a.walker,
+            motion: a.motion,
+            activity: a.seatId
+              ? 'seated'
+              : a.motion === 'Phone'
+                ? 'phone'
+                : a.socialWith !== undefined
+                  ? 'social'
+                  : a.walker.wait > 0
+                    ? 'resting'
+                    : a.activity,
+            seat: a.seatId ?? null,
+            id: a.id,
+            identity: a.identity,
+            state: a.brain,
+            destination: a.route[a.walker.goal],
+            tier: simulationTier(
+              Math.hypot(
+                a.walker.x - playerFocus.x,
+                a.walker.z - playerFocus.z,
+              ),
+            ),
+            visible: a.root.isEnabled(),
+            appearance: a.appearance,
+            district: a.plan?.district,
+            socialWith: a.socialWith ?? null,
+          })),
+        };
+      },
+      dispose() {
+        conversations.end();
+        // Retire borrowers before the containers that own their shared materials.
+        for (const a of actors) disposeActor(a);
+        for (const c of cars) {
+          c.root.dispose();
+          c.driver?.dispose();
+          c.driverClips?.forEach((g) => g.dispose());
+        }
+        signal.removeEventListener('abort', releaseSources);
+        releaseSources();
+      },
+    };
+  } catch (error) {
+    signal.removeEventListener('abort', releaseSources);
+    releaseSources();
+    throw error;
+  }
 }

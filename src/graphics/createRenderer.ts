@@ -1,3 +1,4 @@
+import { loadingStage } from './loadingProgress';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { createScene } from './createScene';
@@ -97,6 +98,7 @@ export async function createRenderer(
 
   try {
     checkAborted(signal);
+    loadingStage('Preparing scene and local assets');
     const scene = createScene(engine);
     cleanupRuntime = () => scene.dispose();
     signal.addEventListener('abort', dispose, { once: true });
@@ -106,7 +108,14 @@ export async function createRenderer(
       checkAborted(signal);
     }
     let lost = false;
-    const render = () => scene.render();
+    const render = () => {
+      try {
+        scene.render();
+      } catch (error) {
+        console.error('CodeVerse graphics session interrupted', error);
+        handleLoss();
+      }
+    };
     const handleLoss = () => {
       if (lost || disposed) return;
       lost = true;
@@ -128,8 +137,18 @@ export async function createRenderer(
       diagnostics.height = engine.getRenderHeight();
       onResize(diagnostics.width, diagnostics.height);
     };
+    const visibility = () => {
+      if (disposed || lost) return;
+      if (document.hidden) engine.stopRenderLoop(render);
+      else {
+        resize();
+        engine.runRenderLoop(render);
+      }
+    };
+    document.addEventListener('visibilitychange', visibility);
     const resizeObserver = new ResizeObserver(resize);
     cleanupRuntime = () => {
+      document.removeEventListener('visibilitychange', visibility);
       disposeGame();
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', handleLoss);
@@ -151,7 +170,7 @@ export async function createRenderer(
     } finally {
       engine.endFrame();
     }
-    engine.runRenderLoop(render);
+    if (!document.hidden) engine.runRenderLoop(render);
     return { diagnostics, dispose };
   } catch (error) {
     dispose();

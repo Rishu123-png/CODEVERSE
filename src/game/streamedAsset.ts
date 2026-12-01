@@ -1,3 +1,5 @@
+import { traceAssetContainer } from '../graphics/resourceTrace';
+import { styleCityMaterial } from './cityArt';
 import * as B from './babylon';
 /** Some static servers mark .gz with Content-Encoding and the browser decodes
  * it automatically; others return the envelope untouched. Inspect bytes, not
@@ -31,12 +33,14 @@ export async function loadStreamedAsset(
     pending: ReturnType<typeof B.LoadAssetContainerAsync>,
   ) => {
     const container = await pending;
+    traceAssetContainer(scene, container, url);
     // Parsing/GPU uploads cannot be fetch-aborted. Own late completions even
     // after cancellation, rather than returning objects into a retired scene.
     if (signal.aborted || scene.isDisposed) {
       container.dispose();
       throw new DOMException('Cancelled', 'AbortError');
     }
+    container.materials.forEach(styleCityMaterial);
     return container;
   };
   if (!url.endsWith('.gz'))

@@ -2,7 +2,17 @@ import { AVENUES_X, AVENUES_Z, WORLD_BOUNDS } from './cityLayout';
 import { isBlocked, type Position2 } from './movement';
 const distance = (a: Position2, b: Position2) =>
   Math.hypot(a.x - b.x, a.z - b.z);
-/** Project onto a real avenue, never a decorative line or inside a building. */
+const sameAvenue = (a: Position2, b: Position2) =>
+  (a.x === b.x && AVENUES_X.includes(a.x)) ||
+  (a.z === b.z && AVENUES_Z.includes(a.z));
+function clearSegment(a: Position2, b: Position2) {
+  const n = Math.max(1, Math.ceil(distance(a, b) / 0.4));
+  for (let i = 0; i <= n; i++)
+    if (isBlocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n))
+      return false;
+  return true;
+}
+/** Project onto a real, unobstructed avenue, never a decorative line or building. */
 export function roadAnchor(p: Position2): Position2 {
   const b = WORLD_BOUNDS,
     x = Math.max(b.minX + 1, Math.min(b.maxX - 1, p.x)),
@@ -10,39 +20,60 @@ export function roadAnchor(p: Position2): Position2 {
   return [
     ...AVENUES_X.map((x) => ({ x, z })),
     ...AVENUES_Z.map((z) => ({ x, z })),
-  ].sort((a, b) => distance(a, p) - distance(b, p))[0];
+  ]
+    .filter((p) => !isBlocked(p.x, p.z))
+    .sort((a, b) => distance(a, p) - distance(b, p))[0];
+}
+const junctions = AVENUES_X.flatMap((x) => AVENUES_Z.map((z) => ({ x, z })));
+let sharedLinks: number[][] | undefined;
+/** Cache static connectivity only. Dynamic start/end coordinates never accumulate
+ * in a process-wide cache. Adjacent junctions cannot jump over an obstruction. */
+function streetLinks() {
+  if (sharedLinks) return sharedLinks;
+  sharedLinks = junctions.map(() => []);
+  for (let a = 0; a < junctions.length; a++)
+    for (let b = a + 1; b < junctions.length; b++) {
+      const p = junctions[a],
+        q = junctions[b];
+      const adjacent =
+        (p.x === q.x && b - a === 1) ||
+        (p.z === q.z && b - a === AVENUES_Z.length);
+      if (adjacent && clearSegment(p, q)) {
+        sharedLinks[a].push(b);
+        sharedLinks[b].push(a);
+      }
+    }
+  return sharedLinks;
 }
 export function cityRoute(
   start: Position2,
   destination: Position2,
 ): Position2[] {
+  if (![start.x, start.z, destination.x, destination.z].every(Number.isFinite))
+    return [];
   const end = roadAnchor(destination);
-  const clear = (to: Position2) => {
-    const n = Math.ceil(distance(start, to) / 0.5);
-    for (let i = 1; i <= n; i++)
-      if (
-        isBlocked(
-          start.x + ((to.x - start.x) * i) / n,
-          start.z + ((to.z - start.z) * i) / n,
-        )
-      )
-        return false;
-    return true;
-  };
   const anchors = [
     ...AVENUES_X.map((x) => ({ x, z: start.z })),
     ...AVENUES_Z.map((z) => ({ x: start.x, z })),
   ]
-    .filter(clear)
+    .filter((p) => clearSegment(start, p))
     .sort((a, b) => distance(a, start) - distance(b, start));
-  if (!anchors.length) return [];
+  if (!anchors.length || !end) return [];
   const origin = anchors[0],
-    nodes = [
-      origin,
-      end,
-      ...AVENUES_X.flatMap((x) => AVENUES_Z.map((z) => ({ x, z }))),
-    ],
-    cost = nodes.map(() => Infinity),
+    nodes = [origin, end, ...junctions],
+    links = [
+      [],
+      [],
+      ...streetLinks().map((neighbours) => neighbours.map((i) => i + 2)),
+    ] as number[][];
+  for (let a = 0; a < 2; a++)
+    for (let b = a + 1; b < nodes.length; b++) {
+      if (sameAvenue(nodes[a], nodes[b]) && clearSegment(nodes[a], nodes[b])) {
+        links[a].push(b);
+        links[b].push(a);
+      }
+    }
+  const cost = nodes.map(() => Infinity),
     prev = nodes.map(() => -1),
     visited = new Set<number>();
   cost[0] = 0;
@@ -53,16 +84,9 @@ export function cityRoute(
     if (u < 0 || !Number.isFinite(cost[u])) return [];
     if (u === 1) break;
     visited.add(u);
-    for (let v = 0; v < nodes.length; v++) {
+    for (const v of links[u]) {
       if (visited.has(v)) continue;
-      const a = nodes[u],
-        b = nodes[v];
-      if (!(
-        (a.x === b.x && AVENUES_X.includes(a.x)) ||
-        (a.z === b.z && AVENUES_Z.includes(a.z))
-      ))
-        continue;
-      const next = cost[u] + distance(a, b);
+      const next = cost[u] + distance(nodes[u], nodes[v]);
       if (next < cost[v]) {
         cost[v] = next;
         prev[v] = u;

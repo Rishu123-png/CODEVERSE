@@ -1,3 +1,4 @@
+import { enterCity } from './enterCity';
 import { expect, test } from '@playwright/test';
 
 test('pause map, real female outfit/cap preview, save, world replacement and reload', async ({
@@ -18,6 +19,7 @@ test('pause map, real female outfit/cap preview, save, world replacement and rel
     else await route.continue();
   });
   await page.goto('/?renderer=webgl2&renderAudit=1');
+  await enterCity(page);
   await page.waitForFunction(() => !!window.__CODEVERSE__, undefined, {
     timeout: 240000,
   });
@@ -41,7 +43,9 @@ test('pause map, real female outfit/cap preview, save, world replacement and rel
   expect(after).toEqual(before);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   console.log('character flow: go home');
-  await page.getByRole('button', { name: /Go Home/ }).click();
+  await page
+    .getByRole('button', { name: 'Character / Home', exact: true })
+    .click();
   await page.setViewportSize({ width: 800, height: 600 });
   const home = page.getByRole('dialog', { name: 'Character home' });
   await expect(home).toBeVisible();
@@ -203,6 +207,7 @@ test('pause map, real female outfit/cap preview, save, world replacement and rel
   // Module/asset loading can outlast navigation's load event under SwiftShader.
   // The actual new game's readiness is asserted separately below.
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 240000 });
+  await enterCity(page);
   await page.waitForFunction(() => !!window.__CODEVERSE__, undefined, {
     timeout: 240000,
   });

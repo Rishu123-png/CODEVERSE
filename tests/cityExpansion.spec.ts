@@ -1,3 +1,4 @@
+import { enterCity } from './enterCity';
 import { expect, test } from '@playwright/test';
 
 // Controller/asset/stream ownership regression only. No captures, no FPS or art rating.
@@ -19,6 +20,7 @@ test('loads the developed ring, resident rigs and returns to the retained centre
     localStorage.setItem('codeverse:visited', '1'),
   );
   await page.goto('/?renderer=webgl2&renderAudit=1');
+  await enterCity(page);
   await page.waitForFunction(
     () =>
       (!!window.__CODEVERSE__ && !!window.__renderScene) ||

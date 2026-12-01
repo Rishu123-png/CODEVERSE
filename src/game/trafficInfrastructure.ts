@@ -39,12 +39,13 @@ export function createTrafficInfrastructure(scene: B.Scene) {
       }[];
     }
   >();
-  let tick = 0;
   return {
-    update(dt: number, time: number, p: { x: number; z: number }) {
-      tick += dt;
-      if (tick > 0.5) {
-        tick = 0;
+    update(_dt: number, time: number, p: { x: number; z: number }) {
+      // Residency follows the current position, not a half-second poll phase.
+      // A 13m/s car can cross the admission boundary by >6m between polls;
+      // identical return positions then used to retain different junction sets.
+      // Keep the same 100/145m visual/hysteresis policy and shared resources.
+      {
         for (const j of JUNCTIONS) {
           const d = Math.hypot(p.x - j.x, p.z - j.z);
           if (d > 145 && active.has(j.id)) {

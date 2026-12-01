@@ -22,5 +22,21 @@
       "decision": "Not adopted: static hollow garment, no skin/rig/animations; requires fitting and skinning, not a texture swap"
     }
   ],
-  "existingPresets": "Four pre-existing MIT Rocketbox adult assets; shared geometry/textures with resident sources. Footwear and clothing fused into source body primitives. No independently swappable footwear/body-part support."
+  "existingPresets": "Four pre-existing MIT Rocketbox adult assets; shared geometry/textures with resident sources. Footwear and clothing fused into source body primitives. No independently swappable footwear/body-part support.",
+  "milestone2": {
+    "compatibleBodies": ["male-default", "female-default"],
+    "fitted": [
+      "cargo-pants.glb",
+      "chelsea-boot.glb",
+      "CodeVerse/Rocketbox-derived utility gilet"
+    ],
+    "rigid": ["graduation-cap.glb", "smart-glasses.glb"],
+    "unavailable": [
+      "shirt-dress.glb: no compatible skin or rest pose; not adopted",
+      "shoe-wall.glb and hood-hair-dryer-chair.glb: fixtures, not character parts",
+      "independent replacement hair: none verified",
+      "separates on summer/office bodies: not fitted"
+    ],
+    "details": "public/assets/characters/wardrobe-provenance.json"
+  }
 }

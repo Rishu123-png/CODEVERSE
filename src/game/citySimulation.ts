@@ -89,6 +89,12 @@ export function stepWalker(
   dt: number,
   avoid: (Position2 & { radius?: number })[],
 ): void {
+  if (!route.length || !Number.isFinite(dt) || dt <= 0) {
+    w.speed = 0;
+    return;
+  }
+  w.goal = ((w.goal % route.length) + route.length) % route.length;
+  dt = Math.min(dt, 0.25);
   if (w.wait > 0) {
     w.wait -= dt;
     w.speed = 0;
@@ -118,19 +124,44 @@ export function stepWalker(
   }
   const len = Math.hypot(vx, vz) || 1,
     step = (w.pace ?? 1.08) * dt;
-  let next = moveWithCollision(w, (vx / len) * step, (vz / len) * step);
-  if (
-    avoid.some(
-      (p) => Math.hypot(next.x - p.x, next.z - p.z) < (p.radius ?? 0.45) + 0.25,
+  // A small deterministic steering fan can pass a temporarily blocked walker
+  // without a navmesh rebuild. Every candidate uses real swept collision and
+  // hard occupancy, never teleportation or disabling a collider.
+  let next: Position2 = { x: w.x, z: w.z },
+    best = -Infinity;
+  const heading = Math.atan2(vx / len, vz / len);
+  for (const offset of [0, 0.55, -0.55, 1.1, -1.1]) {
+    const angle = heading + offset;
+    const candidate = moveWithCollision(
+      w,
+      Math.sin(angle) * step,
+      Math.cos(angle) * step,
+    );
+    if (
+      avoid.some(
+        (p) =>
+          Math.hypot(candidate.x - p.x, candidate.z - p.z) <
+          (p.radius ?? 0.45) + 0.25,
+      )
     )
-  )
-    next = { x: w.x, z: w.z };
+      continue;
+    const moved = Math.hypot(candidate.x - w.x, candidate.z - w.z);
+    const score =
+      L -
+      Math.hypot(goal.x - candidate.x, goal.z - candidate.z) +
+      moved * 0.3 -
+      Math.abs(offset) * step * 0.05;
+    if (score > best) {
+      next = candidate;
+      best = score;
+    }
+  }
   const distance = Math.hypot(next.x - w.x, next.z - w.z);
   w.speed = distance / Math.max(0.001, dt);
   w.blocked = distance < step * 0.2 ? w.blocked + dt : 0;
+  if (distance > 0.0001) w.yaw = Math.atan2(next.x - w.x, next.z - w.z);
   w.x = next.x;
   w.z = next.z;
-  if (distance > 0.0001) w.yaw = Math.atan2(vx, vz);
   // Reverse to the previous visible sidewalk destination, never teleport out of a wall.
   if (w.blocked > 2) {
     w.goal = (w.goal + route.length - 1) % route.length;

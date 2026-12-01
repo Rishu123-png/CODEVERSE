@@ -1,3 +1,22 @@
+import { clearInteractionRay } from './interactionSight';
+import { readPlayerIdentity } from './playerIdentity';
+import { selectRayTarget, type InteractionContext } from './targeting';
+import type { Interaction } from './interactions';
+import { clearWalkSegment } from './sidewalks';
+import { CITY_ARRIVAL, DriveObjective } from './driveObjective';
+import { createCoastalLandscape } from './coastalLandscape';
+import { createGameAudio } from './gameAudio';
+import {
+  checkpointSpawn,
+  readCheckpoint,
+  saveCheckpoint,
+} from './explorationSave';
+import { daylightAt } from './dayCycle';
+import { loadingStage } from '../graphics/loadingProgress';
+import { retireRemovedMeshReferences } from '../graphics/meshReferences';
+import { loadStreamedAsset } from './streamedAsset';
+import { gaitFrame, fadeWeight } from './characterAnimation';
+import { createCityArt, createFrontageArt } from './cityArt';
 import {
   createCharacterSystem,
   setCharacterHeadVisible,
@@ -39,10 +58,11 @@ export async function createGame(
   signal: AbortSignal,
 ): Promise<() => void> {
   let disposed = false;
+  let ownedDiagnostics: object | undefined;
   let overlayOpen = false;
   let opening = 'intro';
   try {
-    if (localStorage.getItem('codeverse:visited')) opening = 'playing';
+    if (localStorage.getItem('codeverse:visited')) opening = 'menu';
   } catch {
     /* Optional browser storage. */
   }
@@ -62,6 +82,7 @@ export async function createGame(
     disposed = true;
     listeners.splice(0).forEach((f) => f());
     keys.clear();
+    if (window.__CODEVERSE__ === ownedDiagnostics) delete window.__CODEVERSE__;
   };
   signal.addEventListener('abort', dispose, { once: true });
   listeners.push(() => signal.removeEventListener('abort', dispose));
@@ -135,7 +156,7 @@ export async function createGame(
       new B.Vector3(0.1, 1, 0.3),
       scene,
     );
-    sky.intensity = 0.38;
+    sky.intensity = 0.48;
     sky.groundColor = new B.Color3(0.21, 0.23, 0.25);
     const sun = new B.DirectionalLight(
       'afternoon sun',
@@ -143,8 +164,8 @@ export async function createGame(
       scene,
     );
     sun.position = new B.Vector3(36, 43, 25);
-    sun.intensity = 1.85;
-    sun.diffuse = new B.Color3(1, 0.92, 0.8);
+    sun.intensity = 1.65;
+    sun.diffuse = new B.Color3(1, 0.94, 0.85);
     const shadow = new B.ShadowGenerator(2048, sun);
     shadow.usePercentageCloserFiltering = true;
     shadow.filteringQuality = B.ShadowGenerator.QUALITY_MEDIUM;
@@ -260,9 +281,11 @@ export async function createGame(
       return m;
     }
     const load = async (file: string) => {
-      const container = await B.LoadAssetContainerAsync(
+      loadingStage('Loading ' + file);
+      const container = await loadStreamedAsset(
         '/assets/world/' + file,
         scene,
+        signal,
       );
       if (signal.aborted || disposed) {
         container.dispose();
@@ -273,6 +296,11 @@ export async function createGame(
       return container;
     };
     const renovation = await load('city.glb');
+    const coastal = createCoastalLandscape(scene, shadow);
+    listeners.push(() => coastal.dispose());
+    const audio = createGameAudio();
+    listeners.push(() => audio.dispose());
+    let footstepDistance = 0;
     for (const m of renovation.meshes) {
       m.freezeWorldMatrix();
       m.receiveShadows = true;
@@ -416,12 +444,30 @@ export async function createGame(
       const reused = plantingAssets.has(file);
       const container = plantingAssets.get(file) ?? (await load(file));
       plantingAssets.set(file, container);
+      for (const mesh of container.meshes)
+        if (mesh.name.startsWith('leaves') && mesh instanceof B.Mesh) {
+          mesh.registerInstancedBuffer('instanceColor', 4);
+          mesh.instancedBuffers.instanceColor = new B.Color4(1, 1, 1, 1);
+        }
       const place = (roots: B.TransformNode[], p: number[]) => {
         for (const root of roots) {
           root.position.set(p[0], p[1], p[2]);
           root.scaling.set(p[3], p[3] * (p[5] ?? 1), p[3]);
           root.rotation.y = p[4] ?? 0;
           root.computeWorldMatrix(true);
+          const seed = Math.abs(Math.round(p[0] * 13 + p[2] * 7)) % 5;
+          for (const leaf of root
+            .getChildMeshes()
+            .filter((m) => m.name.startsWith('leaves'))) {
+            const mesh = leaf as B.Mesh;
+            if (mesh.instancedBuffers)
+              mesh.instancedBuffers.instanceColor = new B.Color4(
+                0.79 + seed * 0.045,
+                0.9 + seed * 0.02,
+                0.76 + seed * 0.045,
+                1,
+              );
+          }
           plantedRoots.push({
             root,
             x: p[0],
@@ -599,6 +645,7 @@ export async function createGame(
     const claims = new SeatReservations(),
       seating = new PlayerSeating(claims),
       interactions = new InteractionRegistry();
+    loadingStage('Preparing resident rigs and vehicles');
     const life = await createCityLife(scene, hero, shadow, signal, claims);
     listeners.push(() => life.dispose());
     const roadSignals = createTrafficInfrastructure(scene);
@@ -607,48 +654,234 @@ export async function createGame(
     for (const n of [...player.rootNodes]) n.parent = playerRoot;
     playerRoot.position.set(SPAWN.x, 0, SPAWN.z);
     playerRoot.rotation.y = Math.PI;
-    interactions.register(() =>
-      CITY_SEATS.map((seat) => {
-        const owner = claims.owner(seat.id),
-          dx = playerRoot.position.x - seat.x,
-          dz = playerRoot.position.z - seat.z;
-        const behind = dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw) < -0.4;
-        return {
-          id: seat.id,
-          directional: true,
-          position: seat,
-          radius: 2.1,
-          priority: 2,
-          label: 'Sit',
-          disabled: owner
-            ? 'Seat occupied'
-            : behind
-              ? 'Approach the front of the bench'
-              : undefined,
-          perform: () => {
-            seating.enter(seat, playerRoot.position, playerRoot.rotation.y);
-          },
-        };
-      }),
+    const driveObjective = new DriveObjective();
+    const arrivalRing = B.MeshBuilder.CreateTorus(
+      'orientation drive / actual River Gardens arrival',
+      { diameter: 12, thickness: 0.045, tessellation: 32 },
+      scene,
     );
+    arrivalRing.position.set(CITY_ARRIVAL.x, 0.025, CITY_ARRIVAL.z);
+    arrivalRing.isPickable = false;
+    const arrivalMaterial = new B.StandardMaterial(
+      'orientation arrival guidance',
+      scene,
+    );
+    arrivalMaterial.disableLighting = true;
+    arrivalMaterial.emissiveColor = new B.Color3(0.7, 0.5, 0.22);
+    arrivalRing.material = arrivalMaterial;
+    arrivalRing.setEnabled(false);
+    arrivalRing.freezeWorldMatrix();
+    listeners.push(() => {
+      arrivalRing.dispose();
+      arrivalMaterial.dispose();
+    });
+
+    let selectedAction: string | null = null;
+    let cycledAction: string | null = null;
+    let lastContext = '';
     interactions.register(() =>
-      life.nearby(playerRoot.position)
-        ? [
-            {
-              id: 'nearby-car',
-              position: playerRoot.position,
-              radius: 3.6,
-              priority: 1,
-              label: 'Enter vehicle',
-              perform: () => life.interact(playerRoot),
+      life.driving || seating.active
+        ? []
+        : life.residentInteractions(playerRoot.position).map((action) => ({
+            ...action,
+            perform: () => {
+              if (action.perform()) {
+                state.interacting = true;
+                keys.clear();
+                publish();
+              }
             },
-          ]
-        : [],
+          })),
     );
+    interactions.register(() =>
+      life.driving || seating.active
+        ? []
+        : CITY_SEATS.map((seat) => {
+            const owner = claims.owner(seat.id),
+              dx = playerRoot.position.x - seat.x,
+              dz = playerRoot.position.z - seat.z;
+            const behind =
+              dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw) < -0.4;
+            return {
+              id: seat.id,
+              kind: 'seat' as const,
+              hint: 'Approach the front · E to sit',
+              directional: true,
+              position: seat,
+              radius: 2.1,
+              priority: 4,
+              label: 'Sit',
+              disabled: owner
+                ? 'Seat occupied'
+                : behind
+                  ? 'Approach the front of the bench'
+                  : !clearWalkSegment(playerRoot.position, {
+                        x: seat.x + Math.sin(seat.yaw) * 1.1,
+                        z: seat.z + Math.cos(seat.yaw) * 1.1,
+                      })
+                    ? 'Approach from a clear path'
+                    : undefined,
+              perform: () => {
+                seating.enter(seat, playerRoot.position, playerRoot.rotation.y);
+              },
+            };
+          }),
+    );
+    interactions.register(() => {
+      if (seating.active)
+        return [
+          {
+            id: 'stand',
+            mode: 'seated' as const,
+            kind: 'seat',
+            position: playerRoot.position,
+            radius: 1,
+            priority: 10,
+            label: 'Stand up',
+            disabled:
+              seating.phase !== 'seated'
+                ? 'Please wait'
+                : seating.standTarget((p) => life.blocks(p))
+                  ? undefined
+                  : 'Stand area obstructed',
+            hint: 'E to stand when the exit is clear',
+            perform: () => seating.stand((p) => life.blocks(p)),
+          },
+        ];
+      if (life.driving)
+        return [
+          {
+            id: 'exit-vehicle',
+            mode: 'vehicle' as const,
+            kind: 'vehicle',
+            position: playerRoot.position,
+            radius: 1,
+            priority: 10,
+            label: 'Exit vehicle',
+            disabled: life.exitUnavailable(),
+            hint: 'Stop in a clear space · E to exit',
+            perform: () => life.interact(playerRoot),
+          },
+        ];
+      return life
+        .availableVehicles(playerRoot.position)
+        .filter(
+          (car) =>
+            Math.hypot(
+              car.x - playerRoot.position.x,
+              car.z - playerRoot.position.z,
+            ) < 4.4,
+        )
+        .map((car) => ({
+          id: 'vehicle-' + car.id,
+          kind: 'vehicle' as const,
+          position: car,
+          radius: 4.4,
+          priority: 2,
+          label: 'Enter ' + car.label,
+          disabled: life.entryUnavailable(playerRoot.position, car.id),
+          hint: 'Driver seat · E to enter',
+          perform: () => life.interact(playerRoot, car.id),
+        }));
+    });
+    const forward = () => ({
+      x: Math.sin(playerRoot.rotation.y),
+      z: Math.cos(playerRoot.rotation.y),
+    });
+    // Cache only this update's scalar visibility decisions, never entities/meshes.
+    const visibility = new Map<string, boolean>();
+    const anchor = (i: Interaction) =>
+      new B.Vector3(
+        i.position.x,
+        groundHeight(i.position.z, i.position.x) +
+          (i.targetHeight ?? (i.kind === 'resident' ? 1.4 : 1)),
+        i.position.z,
+      );
+    const interactionContext = (): InteractionContext => ({
+      mode: life.driving ? 'vehicle' : seating.active ? 'seated' : 'on-foot',
+      visible: (i) => {
+        if (i.mode === 'vehicle' || i.mode === 'seated') return true;
+        const to = anchor(i);
+        const key = `${i.id}:${to.x}:${to.z}:${playerRoot.position.x}:${playerRoot.position.z}`;
+        let clear = visibility.get(key);
+        if (clear === undefined) {
+          const eye = playerRoot.position.add(new B.Vector3(0, 1.5, 0));
+          clear =
+            clearInteractionRay(scene, eye, to) &&
+            clearInteractionRay(scene, camera.position, to);
+          visibility.set(key, clear);
+        }
+        return clear;
+      },
+    });
+    let aimedTarget: string | null = null,
+      lastAimed: string | null = null;
+    const contextualActions = () =>
+      state.health > 0 &&
+      !state.interacting &&
+      !overlayOpen &&
+      !state.paused &&
+      opening === 'playing'
+        ? interactions.available(
+            playerRoot.position,
+            forward(),
+            interactionContext(),
+          )
+        : [];
+    const currentAction = () => {
+      const choices = contextualActions();
+      const aimed =
+        !life.driving && !seating.active
+          ? selectRayTarget(choices, camera.getForwardRay(30), anchor)
+          : undefined;
+      aimedTarget = aimed?.id ?? null;
+      // Camera spring/automatic framing must not overwrite explicit Q intent.
+      // Release the latch only on unavailable targets or deliberate movement/drag.
+      if (cycledAction && !choices.some((i) => i.id === cycledAction))
+        cycledAction = null;
+      if (!cycledAction && aimedTarget && aimedTarget !== lastAimed)
+        selectedAction = aimedTarget;
+      lastAimed = aimedTarget;
+      if (!choices.some((i) => i.id === selectedAction))
+        selectedAction = choices[0]?.id ?? null;
+      return choices.find((i) => i.id === selectedAction);
+    };
+    const useAction = (id?: string) => {
+      if (
+        overlayOpen ||
+        opening !== 'playing' ||
+        state.paused ||
+        state.interacting ||
+        state.health <= 0
+      )
+        return;
+      // Dispatch the displayed identity, never the next nearest candidate.
+      // Revalidation may reject a departed target; it must not silently execute
+      // another action before React has shown the changed prompt.
+      visibility.clear();
+      interactions.trigger(
+        id ?? state.selectedAction ?? '',
+        playerRoot.position,
+        forward(),
+        interactionContext(),
+      );
+      keys.clear();
+      publish();
+    };
+    on(window, 'codeverse:action', ((e: CustomEvent<string>) =>
+      useAction(e.detail)) as EventListener);
+    on(window, 'codeverse:objective-start', () => {
+      if (opening === 'playing' && !state.interacting) {
+        driveObjective.start();
+        publish();
+      }
+    });
     interactions.register(() =>
       [
         {
           id: 'plaza-information',
+          kind: 'location' as const,
+          hint: 'Welcome and place information',
           position: { x: 0, z: 1.8 },
           radius: 18,
           priority: 0,
@@ -658,7 +891,10 @@ export async function createGame(
             if (nearEntrance(playerRoot.position)) state.interacting = true;
           },
         },
-      ].filter(() => nearEntrance(playerRoot.position)),
+      ].filter(
+        () =>
+          !life.driving && !seating.active && nearEntrance(playerRoot.position),
+      ),
     );
 
     for (const m of player.meshes) {
@@ -675,6 +911,8 @@ export async function createGame(
       g.blendingSpeed = 0.1;
     });
     let active = 'Idle';
+    let fading: (typeof clips)[string] | undefined;
+    let fadeElapsed = 0.16;
     // Begin in the sampled idle pose, not a blend from the exported bind pose.
     // Subsequent idle/walk/run changes retain the existing blending policy.
     if (clips.Idle) {
@@ -697,13 +935,19 @@ export async function createGame(
           next.animationGroups.map((g) => [g.name, g]),
         );
         active = '';
+        fading = undefined;
+        fadeElapsed = 0.16;
       },
     );
     // Borrowed avatar materials must outlive every active/preview copy.
     listeners.unshift(() => characters.dispose());
     await characters.restore();
+    listeners.push(createCityArt(scene));
+    const frontage = createFrontageArt(scene);
+    listeners.push(() => frontage.dispose());
+    for (const mesh of frontage.meshes) shadow.addShadowCaster(mesh);
     // Spatially limit expensive shadow work while retaining distant skyline geometry.
-    const staticCasters = [...(shadow.getShadowMap()?.renderList ?? [])];
+    const staticCasters = new Set(shadow.getShadowMap()?.renderList ?? []);
     let shadowTick = 1;
     const glazing = scene.materials.filter(
       (m) =>
@@ -716,6 +960,11 @@ export async function createGame(
       true,
       true,
       true,
+    );
+    listeners.push(
+      retireRemovedMeshReferences(scene, staticCasters, () => [
+        probe.renderList,
+      ]),
     );
     probe.position.set(0, 4.5, 3);
     probe.renderList = scene.meshes.filter(
@@ -777,17 +1026,63 @@ export async function createGame(
       '#80c6ff',
     );
     const vitals = new PlayerVitals();
+    let playerIdentity = readPlayerIdentity();
     let plantingTick = 1;
     let state: GameState = { ...INITIAL_GAME_STATE },
       phase = 0,
       lastNotify = 0,
       locomotion = { vx: 0, vz: 0 };
     const publish = () => {
+      // Overlay/menu transitions publish without a simulation frame. Restore
+      // the displayed action identity at that same boundary, so immediate E
+      // after Continue can use the prompt without nearest-target dispatch.
+      visibility.clear();
+      const action = currentAction();
+      state = {
+        ...state,
+        playerIdentity,
+        driving: life.driving,
+        cameraView: life.driving
+          ? DRIVING_VIEWS[drivingCamera.mode]
+          : 'On foot',
+        motion: life.driving
+          ? 'Driving'
+          : state.motion === 'Driving'
+            ? 'Idle'
+            : state.motion,
+        speed: life.driving
+          ? Math.abs(life.vehicle.speed)
+          : state.driving
+            ? 0
+            : state.speed,
+        nearVehicle: !life.driving && life.nearby(playerRoot.position),
+        availableVehicle: life.driving
+          ? null
+          : (life.availableVehicles(playerRoot.position)[0] ?? null),
+        seated: seating.active,
+        interactionMode: life.driving
+          ? 'vehicle'
+          : seating.active
+            ? 'seated'
+            : 'on-foot',
+        aimedTarget,
+        selectedAction,
+        interactionLabel: action?.label ?? null,
+        interactionDisabled: action?.disabled ?? null,
+        actions: contextualActions().map(({ id, label, disabled, hint }) => ({
+          id,
+          label,
+          disabled,
+          hint,
+        })),
+      };
       window.dispatchEvent(
         new CustomEvent<GameState>('codeverse:state', { detail: { ...state } }),
       );
     };
     const reset = () => {
+      life.endConversation();
+      cycledAction = null;
       seating.reset();
       life.reset(playerRoot);
       vitals.reset();
@@ -795,6 +1090,7 @@ export async function createGame(
       playerRoot.rotation.y = Math.PI;
       locomotion = { vx: 0, vz: 0 };
       state = { ...INITIAL_GAME_STATE };
+      saveCheckpoint(SPAWN.x, SPAWN.z, Math.PI);
       rig.reset(playerRoot.position);
       camera.setTarget(new B.Vector3(SPAWN.x, 1.6, SPAWN.z), false, true, true);
       camera.alpha = rig.yaw.value;
@@ -805,7 +1101,82 @@ export async function createGame(
       keys.clear();
       publish();
     };
+    const checkpoint = checkpointSpawn(readCheckpoint(), (p) => life.blocks(p));
+    playerRoot.position.set(
+      checkpoint.x,
+      groundHeight(checkpoint.z, checkpoint.x),
+      checkpoint.z,
+    );
+    playerRoot.rotation.y = checkpoint.heading;
+    state.x = checkpoint.x;
+    state.z = checkpoint.z;
+    state.heading = checkpoint.heading;
+    rig.reset(playerRoot.position);
+    let saveElapsed = 0,
+      lightElapsed = 1;
+    const saveExploration = () => {
+      if (
+        !life.driving &&
+        !seating.active &&
+        !state.interacting &&
+        state.health > 0
+      )
+        saveCheckpoint(
+          playerRoot.position.x,
+          playerRoot.position.z,
+          playerRoot.rotation.y,
+        );
+    };
+    on(window, 'pagehide', saveExploration);
+    on(window, 'codeverse:conversation-action', ((e: CustomEvent<string>) => {
+      if (!state.interacting) return;
+      state.interacting = life.conversationAction(
+        e.detail,
+        playerRoot.position,
+      );
+      keys.clear();
+      publish();
+    }) as EventListener);
     on(canvas, 'pointerdown', () => canvas.focus());
+    let clickStart: { x: number; y: number; moved: boolean } | undefined;
+    on(canvas, 'pointerdown', ((e: PointerEvent) => {
+      clickStart =
+        e.button === 0
+          ? { x: e.clientX, y: e.clientY, moved: false }
+          : undefined;
+    }) as EventListener);
+    on(canvas, 'pointermove', ((e: PointerEvent) => {
+      if (
+        clickStart &&
+        Math.hypot(e.clientX - clickStart.x, e.clientY - clickStart.y) > 4
+      ) {
+        clickStart.moved = true;
+        cycledAction = null;
+      }
+    }) as EventListener);
+    on(canvas, 'pointercancel', () => {
+      clickStart = undefined;
+    });
+    on(window, 'blur', () => {
+      clickStart = undefined;
+    });
+    on(canvas, 'pointerup', ((e: PointerEvent) => {
+      const start = clickStart;
+      clickStart = undefined;
+      if (
+        !start ||
+        start.moved ||
+        life.driving ||
+        seating.active ||
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4
+      )
+        return;
+      visibility.clear();
+      const choices = contextualActions();
+      const aimed = selectRayTarget(choices, camera.getForwardRay(30), anchor);
+      if (aimed) useAction(aimed.id);
+    }) as EventListener);
+
     on(window, 'blur', () => {
       keys.clear();
       state.paused = true;
@@ -822,6 +1193,9 @@ export async function createGame(
       const previous = opening;
       opening = e.detail;
       if (opening === 'menu' && previous === 'playing') {
+        life.endConversation();
+        state.interacting = false;
+        saveExploration();
         menuIsPause = true;
         openingEnd = {
           x: camera.position.x,
@@ -850,6 +1224,7 @@ export async function createGame(
         };
         gameplayBlend = 0;
       }
+      publish();
     }) as EventListener);
     on(window, 'codeverse:exposure', ((e: CustomEvent<number>) => {
       if (Number.isFinite(e.detail))
@@ -867,6 +1242,7 @@ export async function createGame(
       drag = undefined;
       locomotion.vx = locomotion.vz = 0;
       if (!overlayOpen) canvas.focus();
+      publish();
     }) as EventListener);
     on(window, 'keydown', ((event: KeyboardEvent) => {
       if (
@@ -877,6 +1253,8 @@ export async function createGame(
         return;
       if (overlayOpen || event.defaultPrevented) return;
       const key = event.key.toLowerCase();
+      if (/^(w|a|s|d|arrowup|arrowdown|arrowleft|arrowright)$/.test(key))
+        cycledAction = null;
       if (
         [
           'w',
@@ -890,6 +1268,7 @@ export async function createGame(
           ' ',
           'shift',
           'e',
+          'q',
           'escape',
           'r',
           'v',
@@ -900,22 +1279,35 @@ export async function createGame(
         if (key === 'r') reset();
         if (key === 'v' && life.driving && !state.paused) drivingCamera.cycle();
         if (key === 'escape') {
-          if (state.interacting) state.interacting = false;
-          else state.paused = !state.paused;
+          if (state.interacting) {
+            life.endConversation();
+            state.interacting = false;
+          } else state.paused = !state.paused;
           keys.clear();
           publish();
         }
+        if (key === 'q' && !state.paused && !state.interacting) {
+          const choices = contextualActions(),
+            i = choices.findIndex((a) => a.id === selectedAction);
+          selectedAction = choices[(i + 1) % choices.length]?.id ?? null;
+          cycledAction = selectedAction;
+          state = {
+            ...state,
+            selectedAction,
+            actions: choices.map(({ id, label, disabled, hint }) => ({
+              id,
+              label,
+              disabled,
+              hint,
+            })),
+          };
+          publish();
+        }
         if (key === 'e' && !state.paused && state.health > 0) {
-          if (state.interacting) state.interacting = false;
-          else if (seating.active) seating.stand((p) => life.blocks(p));
-          else if (life.driving) life.interact(playerRoot);
-          else {
-            const action = interactions.nearest(playerRoot.position, {
-              x: Math.sin(playerRoot.rotation.y),
-              z: Math.cos(playerRoot.rotation.y),
-            });
-            if (action && !action.disabled) action.perform();
-          }
+          if (state.interacting) {
+            life.endConversation();
+            state.interacting = false;
+          } else useAction();
           publish();
         }
       }
@@ -932,7 +1324,12 @@ export async function createGame(
       publish();
     });
     on(window, 'codeverse:reset', reset);
+    on(window, 'codeverse:player-identity', () => {
+      playerIdentity = readPlayerIdentity();
+      publish();
+    });
     on(window, 'codeverse:dismiss', () => {
+      life.endConversation();
       state.interacting = false;
       keys.clear();
       canvas.focus();
@@ -940,18 +1337,58 @@ export async function createGame(
     });
     const update = () => {
       if (disposed) return;
+      visibility.clear();
       const rawDt = scene.getEngine().getDeltaTime() / 1000;
       const dt = Math.min(rawDt, 0.05);
       // Babylon's skeleton timeline otherwise uses wall time while movement and
       // camera use capped simulation time, producing foot sliding after stalls.
       scene.animationTimeScale = dt / Math.max(0.001, rawDt);
-      phase += dt;
+      if (
+        !state.paused &&
+        !overlayOpen &&
+        opening === 'playing' &&
+        !state.interacting
+      ) {
+        phase += dt;
+        coastal.update(phase);
+        saveElapsed += dt;
+        if (saveElapsed > 10) {
+          saveElapsed = 0;
+          saveExploration();
+        }
+      }
+      lightElapsed += dt;
+      if (!characters.studioOpen && lightElapsed > 0.5) {
+        lightElapsed = 0;
+        const daylight = daylightAt((10 + life.clock / 600) % 24);
+        sun.intensity = daylight.sun;
+        sky.intensity = daylight.ambient;
+        scene.environmentIntensity = 0.08 + daylight.daylight * 0.72;
+        sun.diffuse.set(
+          1,
+          0.94 - daylight.warmth * 0.21,
+          0.85 - daylight.warmth * 0.3,
+        );
+        skyMaterial.alpha = 1;
+        skyMaterial.reflectionTexture!.level = 0.12 + daylight.daylight * 0.88;
+        scene.fogColor.set(
+          0.1 + daylight.daylight * 0.47,
+          0.15 + daylight.daylight * 0.53,
+          0.22 + daylight.daylight * 0.54,
+        );
+      }
       rig.rotate(dt);
       let inputX = 0,
         inputZ = 0;
-      streaming.update(playerRoot.position);
+      const simulating =
+        !characters.studioOpen &&
+        !overlayOpen &&
+        !state.paused &&
+        !state.interacting &&
+        opening === 'playing';
+      if (simulating) streaming.update(playerRoot.position);
       plantingTick += dt;
-      if (plantingTick > 0.5) {
+      if (simulating && plantingTick > 0.5) {
         plantingTick = 0;
         for (const p of plantedRoots)
           p.root.setEnabled(
@@ -972,7 +1409,7 @@ export async function createGame(
           (overlayOpen && opening === 'playing') ||
           state.health <= 0,
       );
-      roadSignals.update(dt, life.clock, playerRoot.position);
+      if (simulating) roadSignals.update(dt, life.clock, playerRoot.position);
       if (!state.paused && !state.interacting && !overlayOpen)
         vitals.step(dt, life.impactSpeed);
       state.health = vitals.health;
@@ -1035,8 +1472,22 @@ export async function createGame(
           playerRoot.rotation.y = pose.yaw;
         }
       }
-      const actual =
-        B.Vector3.Distance(before, playerRoot.position) / Math.max(dt, 0.001);
+      const travelled = B.Vector3.Distance(before, playerRoot.position);
+      const actual = travelled / Math.max(dt, 0.001);
+      if (
+        !life.driving &&
+        !seating.active &&
+        !state.paused &&
+        !state.interacting &&
+        !overlayOpen &&
+        actual > 0.2
+      ) {
+        footstepDistance += travelled;
+        if (footstepDistance > (keys.has('shift') ? 1.4 : 0.85)) {
+          footstepDistance = 0;
+          audio.step();
+        }
+      } else footstepDistance = 0;
       if (!life.driving && !seating.active)
         playerRoot.position.y = groundHeight(
           playerRoot.position.z,
@@ -1054,11 +1505,35 @@ export async function createGame(
       if (active !== motion) {
         const seatTransition =
           motion.startsWith('Sit') || active.startsWith('Sit');
-        clips[active]?.stop();
+        fading?.stop();
+        fading = undefined;
+        const outgoing = clips[active];
+        const gait = !seatTransition && outgoing && clips[motion];
+        const phase = outgoing?.animatables[0]?.masterFrame;
+        if (gait) {
+          fading = outgoing;
+          fadeElapsed = 0;
+        } else outgoing?.stop();
         if (clips[motion]) {
           clips[motion].enableBlending =
             motion === 'SitBench' || active === 'SitBench' || !seatTransition;
           clips[motion].start(true);
+          clips[motion].setWeightForAllAnimatables(gait ? 0 : 1);
+          if (
+            gait &&
+            phase !== undefined &&
+            active !== 'Idle' &&
+            motion !== 'Idle'
+          )
+            clips[motion].goToFrame(
+              gaitFrame(
+                phase,
+                outgoing.from,
+                outgoing.to,
+                clips[motion].from,
+                clips[motion].to,
+              ),
+            );
           if (seatTransition) clips[motion].goToFrame(clips[motion].from);
           // Static bench poses must continue sampling while their blend settles.
           // Pausing here would freeze the first (standing) blend sample.
@@ -1066,6 +1541,16 @@ export async function createGame(
             clips[motion].pause();
         }
         active = motion;
+      }
+      if (fading) {
+        if (!state.paused && !overlayOpen) fadeElapsed += dt;
+        const weight = fadeWeight(fadeElapsed);
+        clips[active]?.setWeightForAllAnimatables(weight);
+        fading.setWeightForAllAnimatables(1 - weight);
+        if (weight === 1) {
+          fading.stop();
+          fading = undefined;
+        }
       }
       for (const group of Object.values(clips))
         group.speedRatio =
@@ -1094,13 +1579,13 @@ export async function createGame(
         !(life.driving && drivingCamera.mode === 2),
       );
       shadowTick += dt;
-      if (shadowTick > 0.35) {
+      if (!characters.studioOpen && shadowTick > 0.35) {
         shadowTick = 0;
         const map = shadow.getShadowMap();
         if (map)
           map.renderList = [
             ...new Set([
-              ...staticCasters.filter((m) => !m.isDisposed()),
+              ...staticCasters,
               // Selection can replace the player after the static snapshot.
               ...player.meshes,
               ...streamedCasters,
@@ -1173,7 +1658,8 @@ export async function createGame(
       };
       if (life.driving && !wasDriving)
         drivingCamera.enter(camera.position, camera.target, life.vehicle.yaw);
-      if (!life.driving && wasDriving) rig.reset(playerRoot.position);
+      if (!life.driving && wasDriving)
+        rig.adopt(camera.position, camera.target);
       wasDriving = life.driving;
       if (life.driving) {
         const pose = drivingCamera.update(
@@ -1202,7 +1688,11 @@ export async function createGame(
           u = t * t * (3 - 2 * t);
         const pos = menuIsPause
           ? openingEnd
-          : { x: 18 * u, y: 10 - 3 * u, z: 39 - 9 * u };
+          : {
+              x: 18 * u + Math.sin(performance.now() / 15000) * 1.4,
+              y: 10 - 3 * u,
+              z: 39 - 9 * u + Math.cos(performance.now() / 18000) * 0.8,
+            };
         const look = menuIsPause ? openingTarget : { x: 0, y: 2.4, z: -3 };
         camera.minZ = 0.18;
         camera.setTarget(
@@ -1238,6 +1728,30 @@ export async function createGame(
         );
         camera.getViewMatrix(true);
       }
+      const nearbyAction = currentAction();
+      arrivalRing.setEnabled(
+        driveObjective.progress.stage !== 'available' &&
+          Math.hypot(
+            playerRoot.position.x - CITY_ARRIVAL.x,
+            playerRoot.position.z - CITY_ARRIVAL.z,
+          ) < 110,
+      );
+      if (driveObjective.progress.stage === 'complete')
+        arrivalMaterial.emissiveColor.set(0.28, 0.65, 0.46);
+      else arrivalMaterial.emissiveColor.set(0.7, 0.5, 0.22);
+      const worldActive =
+        !state.paused &&
+        !state.interacting &&
+        !overlayOpen &&
+        opening === 'playing' &&
+        state.health > 0;
+      driveObjective.update(
+        playerRoot.position,
+        life.driving,
+        life.driving ? life.vehicle.speed : 0,
+        dt,
+        worldActive,
+      );
       state = {
         ...state,
         x: playerRoot.position.x,
@@ -1249,27 +1763,38 @@ export async function createGame(
         cameraView: life.driving
           ? DRIVING_VIEWS[drivingCamera.mode]
           : 'On foot',
-        nearVehicle: life.nearby(playerRoot.position),
+        interactionMode: life.driving
+          ? 'vehicle'
+          : seating.active
+            ? 'seated'
+            : 'on-foot',
+        aimedTarget,
+        nearVehicle: !life.driving && life.nearby(playerRoot.position),
         seated: seating.active,
-        interactionLabel: seating.active
-          ? 'Stand up'
-          : (interactions.nearest(playerRoot.position, {
-              x: Math.sin(playerRoot.rotation.y),
-              z: Math.cos(playerRoot.rotation.y),
-            })?.label ?? null),
-        interactionDisabled: seating.active
-          ? seating.phase === 'seated'
-            ? null
-            : 'Please wait'
-          : (interactions.nearest(playerRoot.position, {
-              x: Math.sin(playerRoot.rotation.y),
-              z: Math.cos(playerRoot.rotation.y),
-            })?.disabled ?? null),
+        interactionLabel: nearbyAction?.label ?? null,
+        interactionDisabled: nearbyAction?.disabled ?? null,
+        actions: contextualActions().map(({ id, label, disabled, hint }) => ({
+          id,
+          label,
+          disabled,
+          hint,
+        })),
+        selectedAction: selectedAction,
+        objective: { ...driveObjective.progress },
+        availableVehicle: life.driving
+          ? null
+          : (life.availableVehicles(playerRoot.position)[0] ?? null),
         heading: life.driving ? life.vehicle.yaw : playerRoot.rotation.y,
         district: districtAt(playerRoot.position.x, playerRoot.position.z),
       };
       ring.scaling.setAll(1 + Math.sin(phase * 2) * 0.04);
-      if (phase - lastNotify > 0.15) {
+      const contextKey = JSON.stringify([
+        state.actions,
+        state.selectedAction,
+        state.objective.stage,
+      ]);
+      if (phase - lastNotify > 0.15 || lastContext !== contextKey) {
+        lastContext = contextKey;
         lastNotify = phase;
         publish();
       }
@@ -1279,10 +1804,7 @@ export async function createGame(
           playerY: playerRoot.position.y,
           city: life.diagnostics(),
           interactionTarget: (() => {
-            const i = interactions.nearest(playerRoot.position, {
-              x: Math.sin(playerRoot.rotation.y),
-              z: Math.cos(playerRoot.rotation.y),
-            });
+            const i = nearbyAction;
             return i
               ? {
                   id: i.id,
@@ -1303,6 +1825,7 @@ export async function createGame(
             0,
           ),
         };
+        ownedDiagnostics = window.__CODEVERSE__;
       }
     };
     // Babylon runs camera.update BEFORE onBeforeRender. Simulation must precede
@@ -1311,6 +1834,7 @@ export async function createGame(
     listeners.push(() => scene.onBeforeAnimationsObservable.remove(observer));
     checkAborted(signal);
     listeners.push(installRenderAudit(scene));
+    loadingStage('World ready');
     publish();
     return dispose;
   } catch (error) {
