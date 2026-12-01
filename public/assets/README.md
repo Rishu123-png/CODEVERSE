@@ -8,6 +8,7 @@ All assets load locally; no runtime CDN, Blender or authoring SDK is required.
 - `world/daylight.env`: offline GGX/RGBD bake from Greg Zaal / Poly Haven's **Pedestrian Overpass**, CC0; [source details](world/VISUAL-SOURCES.md).
 - `world/sky-*.rgba`: original generated sky imagery. Surface authoring inputs live outside the runtime public folder in `assets/surfaces/`; they are embedded in generated GLBs and used by the city/vegetation recipes.
 - `city/`: [vehicle/character/environment attribution and provenance](city/ATTRIBUTION.md). The concept car derivative is **CC-BY-4.0**, not blanket CC0; the original SUV/compact do not use that source model.
+- `characters/`: [character/home pilot credits, complete-outfit sources and individually licensed graduation cap](characters/ATTRIBUTION.md). The cap is vinish.dev **CC BY 4.0**, not part of Rocketbox's MIT licence.
 - `decoders/meshopt_decoder.js`: pinned meshoptimizer 0.25.0, MIT, ©2016–2025 Arseny Kapoulkine. [Full notice](licenses/meshoptimizer-MIT.md).
 
 Original project geometry is not assigned a nonexistent blanket repository licence. Third-party notices apply to their own assets/dependencies. No paid, proprietary game-extracted or unverified marketplace model is included. The official reference image is art direction only, not a game texture. Source tools' licences are distinct from output licences; no Poly Haven add-on or MPFB program logic is packaged in the game.

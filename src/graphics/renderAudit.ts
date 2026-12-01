@@ -1,10 +1,12 @@
+import { installPerformanceProbe } from './performanceProbe';
 import type { Scene } from '@babylonjs/core/scene';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 
 // Explicit opt-in diagnostic hook for browser investigation, never enabled by default.
 export function installRenderAudit(scene: Scene): () => void {
+  const retirePerformance = installPerformanceProbe(scene);
   if (!new URLSearchParams(window.location.search).has('renderAudit'))
-    return () => {};
+    return retirePerformance;
   window.__renderScene = scene;
   window.__renderAudit = () => ({
     ready: scene.isReady(),
@@ -66,6 +68,8 @@ export function installRenderAudit(scene: Scene): () => void {
       })),
   });
   return () => {
+    retirePerformance();
+    if (window.__renderScene !== scene) return;
     delete window.__renderScene;
     delete window.__renderAudit;
   };

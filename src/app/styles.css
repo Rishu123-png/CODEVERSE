@@ -727,7 +727,7 @@ kbd {
   background: #cad8ce18;
   outline: 0;
 }
-.opening-intro .opening-title {
+.opening-state-intro .opening-title {
   animation: city-title 2s ease both;
   top: 43%;
 }
@@ -806,7 +806,7 @@ kbd {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .opening-intro .opening-title {
+  .opening-state-intro .opening-title {
     animation: none;
   }
   .health-value {
@@ -837,4 +837,126 @@ kbd {
   .opening-controls dd {
     margin-bottom: 4px;
   }
+}
+
+/* M3: a restrained cinematic entry, not a second renderer or static mockup. */
+.opening-menu {
+  border-left: 1px solid #d6bd8455;
+  padding-left: 24px;
+  backdrop-filter: blur(12px);
+  background: linear-gradient(90deg, #0c1c24b0, transparent);
+}
+.opening-menu > button:first-child {
+  background: #d4bf93;
+  color: #15232a;
+  border-color: #d4bf93;
+}
+.opening-title {
+  text-shadow: 0 6px 32px #0008;
+}
+.opening-title h1 {
+  letter-spacing: -0.055em;
+}
+.opening-location {
+  letter-spacing: 0.25em;
+}
+.state-card {
+  background: linear-gradient(125deg, #12252bf5, #10191df2);
+  border: 1px solid #b9a57b55;
+  box-shadow: 0 32px 120px #0008;
+}
+.conversation-scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 32px;
+  background: linear-gradient(transparent 20%, #09141cc9);
+  z-index: 15;
+}
+.resident-dialogue {
+  width: min(680px, 100%);
+  padding: 28px 32px;
+  background: #101e26f2;
+  border: 1px solid #bfa77977;
+  border-radius: 5px;
+  box-shadow: 0 20px 80px #0006;
+}
+.resident-dialogue h2 {
+  font-size: 32px;
+  font-weight: 500;
+  margin: 8px 0;
+}
+.resident-dialogue p {
+  font-size: 18px;
+  line-height: 1.65;
+  color: #e7e3d8;
+}
+.resident-dialogue small {
+  display: block;
+  color: #bda97f;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+.resident-dialogue button {
+  padding: 12px 16px;
+  margin: 8px 8px 16px 0;
+  background: #cdb98e;
+  color: #15232a;
+  border: 1px solid #cdb98e;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.resident-dialogue button.secondary {
+  background: transparent;
+  color: #eee6d5;
+}
+@media (max-height: 650px) {
+  .opening-menu {
+    gap: 5px;
+  }
+  .opening-menu > button {
+    padding: 8px 18px;
+    min-height: 35px;
+  }
+  .resident-dialogue {
+    padding: 16px;
+  }
+  .resident-dialogue p {
+    font-size: 15px;
+  }
+  .conversation-scrim {
+    padding: 16px;
+  }
+}
+
+.city-map button {
+  background: #20333b;
+  color: #eee8d9;
+  border: 1px solid #b8aa8166;
+  border-radius: 3px;
+  padding: 9px 14px;
+  font-size: 12px;
+  letter-spacing: 0.035em;
+}
+.city-map button:hover,
+.city-map button:focus-visible {
+  background: #3a4d51;
+  border-color: #cfb985;
+}
+.city-map select {
+  border: 1px solid #8c9d9e66;
+  border-radius: 3px;
+  color: #eee8d9;
+  padding: 10px;
+  background: #20333b;
+}
+.city-map progress {
+  accent-color: #cdb98e;
+}
+
+.state-card {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
 }

@@ -1,3 +1,4 @@
+import { enterCity } from './enterCity';
 import { captureFrame } from './captureFrame';
 import { expect, test } from '@playwright/test';
 
@@ -11,6 +12,9 @@ const resized = software
   ? { width: 320, height: 240 }
   : { width: 1280, height: 720 };
 test.use({ viewport: initialSize });
+// Two genuine scene initializations plus resize can exceed the default three
+// minutes on SwiftShader. Keep all assertions and native hardware timeout.
+test.setTimeout(software ? 600_000 : 180_000);
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
@@ -36,6 +40,7 @@ test('forced WebGL2 initializes under StrictMode, resizes and restarts cleanly',
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/?renderer=webgl2&renderAudit=1');
+  await enterCity(page);
   await expect(page.getByTestId('active-backend')).toHaveText('WebGL2');
   await expect(page.locator('canvas')).toHaveCount(1);
   await expect(page.getByTestId('graphics-viewport')).toHaveAttribute(
@@ -60,6 +65,7 @@ test('forced WebGL2 initializes under StrictMode, resizes and restarts cleanly',
     `${resized.width}×${resized.height}`,
   );
   await page.reload();
+  await enterCity(page);
   await expect(page.getByTestId('active-backend')).toHaveText('WebGL2');
   await expect(page.locator('canvas')).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -70,6 +76,7 @@ test('automatic mode reports fallback when WebGPU is unavailable', async ({
 }) => {
   await page.addInitScript(disableWebGPU);
   await page.goto('/');
+  await enterCity(page);
   await expect(page.getByTestId('active-backend')).toHaveText('WebGL2');
   await expect(page.getByTestId('fallback-reason')).toContainText(
     'WebGPU is unavailable',
@@ -132,7 +139,7 @@ test('loading state is branded and makes no gameplay promises', async ({
   });
   await page.goto('/?renderer=webgpu');
   await expect(page.getByRole('status')).toContainText(
-    'Preparing the world, character and graphics backend.',
+    'Loading graphics engine',
   );
   await expect(page.getByRole('status')).toContainText('No account required');
   await captureFrame(page, {
@@ -145,6 +152,7 @@ test('WebGL context loss surfaces a failure instead of remaining ready', async (
   page,
 }) => {
   await page.goto('/?renderer=webgl2&renderAudit=1');
+  await enterCity(page);
   await expect(page.getByTestId('active-backend')).toHaveText('WebGL2');
   const supported = await page
     .locator('canvas')
@@ -164,6 +172,7 @@ test('unmodified automatic selection initializes an available real backend', asy
   page,
 }) => {
   await page.goto('/');
+  await enterCity(page);
   await expect(page.getByTestId('active-backend')).toHaveText(
     /^(WebGPU|WebGL2)$/,
   );

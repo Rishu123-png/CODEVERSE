@@ -1,0 +1,42 @@
+{
+  "scope": "Individually inspected character-system pilot, not a complete library inventory or visual acceptance",
+  "sources": [
+    {
+      "file": "graduation-cap.glb",
+      "driveId": "1taOR2_xZuuWjUq5ZxDa1jGQuUSGBk9r8",
+      "bytes": 59468,
+      "sha256": "38c979cefec6a76ab611f6b83024abbf47d521e8182836f6bcde7d3b2d005bdc",
+      "copyright": "\"Graduation Cap\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "skins": 0,
+      "animations": 0,
+      "decision": "rigid head attachment pilot; no deformation required"
+    },
+    {
+      "file": "shirt-dress.glb",
+      "driveId": "1l7gr0NtPWtrmcsQboFRuOKRUBFyKvF4l",
+      "bytes": 1112924,
+      "sha256": "a14ec2165001d31e50ed966799104194ffd5e440c991c96ff3a3b4541dc4e1f0",
+      "copyright": "\"Shirt Dress\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "skins": 0,
+      "animations": 0,
+      "decision": "Not adopted: static hollow garment, no skin/rig/animations; requires fitting and skinning, not a texture swap"
+    }
+  ],
+  "existingPresets": "Four pre-existing MIT Rocketbox adult assets; shared geometry/textures with resident sources. Footwear and clothing fused into source body primitives. No independently swappable footwear/body-part support.",
+  "milestone2": {
+    "compatibleBodies": ["male-default", "female-default"],
+    "fitted": [
+      "cargo-pants.glb",
+      "chelsea-boot.glb",
+      "CodeVerse/Rocketbox-derived utility gilet"
+    ],
+    "rigid": ["graduation-cap.glb", "smart-glasses.glb"],
+    "unavailable": [
+      "shirt-dress.glb: no compatible skin or rest pose; not adopted",
+      "shoe-wall.glb and hood-hair-dryer-chair.glb: fixtures, not character parts",
+      "independent replacement hair: none verified",
+      "separates on summer/office bodies: not fitted"
+    ],
+    "details": "public/assets/characters/wardrobe-provenance.json"
+  }
+}

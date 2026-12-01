@@ -142,7 +142,9 @@ describe('shared world and asset contracts', () => {
       expect(d.animations.map((a: { name: string }) => a.name).sort()).toEqual([
         'Idle',
         'Run',
+        ...(id === '08' ? [] : ['Sit']),
         'SitBench',
+        ...(id === '08' ? [] : ['SitUrban']),
         'Walk',
       ]);
       expect(

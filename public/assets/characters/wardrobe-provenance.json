@@ -1,0 +1,76 @@
+{
+  "scope": "Milestone 2 bounded defaults only; not universal garment compatibility or final owner visual acceptance",
+  "sources": [
+    {
+      "originalFile": "cargo-pants.glb",
+      "driveId": "1Mtj8lkRdrH2lS9Pcg2-VZbCyPZsb2mcc",
+      "sha256": "3c893e3bf7c4299605e4ed33df2e9cd880fed19da97137af895383f2335a94f2",
+      "bytes": 1597008,
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/"
+    },
+    {
+      "originalFile": "chelsea-boot.glb",
+      "driveId": "1Q74-_3Uf_n_wR4Xgp3y4EwJ2C3zFi0gA",
+      "sha256": "4cc0eb299923f0dc790fd42d081f9cc133249e0233aafffb830da5e33c0d9fc7",
+      "bytes": 2805636,
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/"
+    },
+    {
+      "originalFile": "smart-glasses.glb",
+      "driveId": "1tE3pvg68qC-fp9QUTVRgq8Zqgq4ETVHh",
+      "sha256": "6e0d4f0f1033e5fc5422f76d1caaa1bbfbf80f1bbf4f9d840bb85dfa1cdf7262",
+      "bytes": 140376,
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/"
+    }
+  ],
+  "rocketbox": {
+    "repo": "https://github.com/microsoft/Microsoft-Rocketbox",
+    "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+    "license": "MIT; ../licenses/rocketbox-MIT.txt",
+    "textures": [
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_color.tga",
+        "sha256": "65e399a091d27b2e66f202ba3628c270f513f80a1ea5776771f5e9239ddeed15"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_normal.tga",
+        "sha256": "0e9ca730fe44b83bf5024673d8973ef5c0a04cc6817af42a27b4471c5bc3d5e5"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_specular.tga",
+        "sha256": "d3f1ac4e0f26218e9a07eea3345c5b8b2d24b24a1daa06b9fcb45009ba0d9dd0"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_specular.tga",
+        "sha256": "dd4ca495955bab36c599030b880f78e8bb6f20d4112353298cdd8800d15a50ff"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_color.tga",
+        "sha256": "9a2e740bce46ff2e00c8a24074ee28a1d63198024d03718d5fde6cbfe7ef0fd3"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_normal.tga",
+        "sha256": "21a439db76068e88e9bec36cc32c678e339c13d23f897eb197711381daf272a9"
+      },
+      {
+        "path": "Assets/Avatars/Adults/Female_Adult_07/Textures/f007_opacity_color.tga",
+        "sha256": "c7c59dfb5f79160ac7cb88091b7c3e9148f9868008915f35ebfe29dc34e917c1"
+      }
+    ]
+  },
+  "modifications": [
+    "Cargo trousers and Chelsea boots transformed to each default body binding space; nearest same-side surface weights transferred from that exact Rocketbox body; original joint ordering retained. Garments share the actual gameplay/preview skeleton.",
+    "Body-specific coverage masks derived from the existing body index buffers; no unclothed replacement body or arbitrary body proportions. Female Chelsea boots require fitted cargo trousers to replace the original boot shaft safely.",
+    "Utility gilet pattern cut from the destination Rocketbox jacket surface and offset 12mm along its normals; original navy material. It is a derivative of MIT Rocketbox geometry, not an independently authored high-resolution garment scan.",
+    "Chelsea calf/lining tinted espresso; source leather, elastic, welt and sole details retained.",
+    "Smart glasses rigid head attachment; source retained unchanged. Its placement is body-specific and must remain subject to rendered review.",
+    "Female default body/head/opacity repacked from genuine pinned 2048px source TGAs; both defaults receive a dielectric roughness map converted from the actual source head specular image. No generated face, AI upscale, new hair mesh or facial animation.",
+    "Studio stone/oak are copies of original CodeVerse assets/surfaces authoring textures, not new third-party imagery."
+  ]
+}

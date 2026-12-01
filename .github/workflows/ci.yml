@@ -8,18 +8,22 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run check
   browser:
     needs: quality
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -30,8 +34,15 @@ jobs:
             playable,
             livingCity,
             cityExpansion,
+            drivingPresentation,
             rendererRecovery,
             stability,
+            characterHome,
+            graphicsMilestone2,
+            livingWorldMilestone3,
+            refinementPass,
+            refinementFocusCoast,
+            refinementExtended,
           ]
     steps:
       - uses: actions/checkout@v4

@@ -1,8 +1,17 @@
+import { useOverlayFocus } from './useOverlayFocus';
+import { CITY_ARRIVAL, driveInstruction } from '../game/driveObjective';
+import { exposureSetting } from '../graphics/graphicsSettings';
+import { insideCity } from '../game/worldGeography';
+import { readCheckpoint } from '../game/explorationSave';
+import type { ResidentConversation } from '../game/residentMind';
+import type { LoadingProgress } from '../graphics/loadingProgress';
+import { CharacterHome } from './CharacterHome';
+import { characterCommand, hasSavedAppearance } from '../game/characterCatalog';
 import { MiniMap } from './MiniMap';
 import { cityRoute, roadAnchor } from '../game/navigation';
 import type { Position2 } from '../game/movement';
 import { CityMap } from './CityMap';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   GraphicsViewport,
   type GraphicsStatus,
@@ -17,10 +26,33 @@ const emit = (name: string) =>
 export function App() {
   const [status, setStatus] = useState<GraphicsStatus>({ phase: 'loading' });
   const [destination, setDestination] = useState<Position2 | null>(null);
+  const [sessionId, setSessionId] = useState(0);
+  const [loading, setLoading] = useState<LoadingProgress>({
+    stage: 'Loading graphics engine',
+  });
+  const [conversation, setConversation] = useState<ResidentConversation | null>(
+    null,
+  );
+  useEffect(() => {
+    const progress = (e: Event) =>
+      setLoading((e as CustomEvent<LoadingProgress>).detail);
+    const talk = (e: Event) =>
+      setConversation((e as CustomEvent<ResidentConversation | null>).detail);
+    const waypoint = (e: Event) =>
+      setDestination(roadAnchor((e as CustomEvent<Position2>).detail));
+    window.addEventListener('codeverse:loading', progress);
+    window.addEventListener('codeverse:conversation', talk);
+    window.addEventListener('codeverse:waypoint', waypoint);
+    return () => {
+      window.removeEventListener('codeverse:loading', progress);
+      window.removeEventListener('codeverse:conversation', talk);
+      window.removeEventListener('codeverse:waypoint', waypoint);
+    };
+  }, []);
   const [opening, setOpening] = useState<'intro' | 'menu' | 'playing' | 'exit'>(
     () => {
       try {
-        return localStorage.getItem('codeverse:visited') ? 'playing' : 'intro';
+        return localStorage.getItem('codeverse:visited') ? 'menu' : 'intro';
       } catch {
         return 'intro';
       }
@@ -28,30 +60,89 @@ export function App() {
   );
   const [hasPlayed, setHasPlayed] = useState(() => {
     try {
-      return !!localStorage.getItem('codeverse:visited');
+      return !!readCheckpoint();
     } catch {
       return false;
     }
   });
+  const [muted, setMuted] = useState(() => {
+    try {
+      return localStorage.getItem('codeverse:muted') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('codeverse:mute', { detail: muted }));
+    try {
+      localStorage.setItem('codeverse:muted', muted ? '1' : '0');
+    } catch {
+      /* optional storage */
+    }
+  }, [muted, status.phase]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exposure, setExposure] = useState(() => {
     try {
-      return Number(localStorage.getItem('codeverse:exposure')) || 1.05;
+      return exposureSetting(localStorage.getItem('codeverse:exposure'));
     } catch {
       return 1.05;
     }
   });
   const [mapOpen, setMapOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
+  const closeHome = useCallback(
+    (confirmed = false) => {
+      const resume =
+        opening === 'playing' && (confirmed || hasSavedAppearance());
+      // Restore the gameplay camera/input in this event, not a later passive effect.
+      characterCommand({ kind: 'close', requestId: 0 });
+      window.dispatchEvent(
+        new CustomEvent('codeverse:overlay', { detail: !resume }),
+      );
+      if (resume) emit('resume');
+      setHomeOpen(false);
+      if (!confirmed && !hasSavedAppearance()) setOpening('menu');
+    },
+    [opening],
+  );
+  const openHome = () => {
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: true }),
+    );
+    setMapOpen(false);
+    setHelpOpen(false);
+    setHomeOpen(true);
+  };
+  const openMap = () => {
+    if (conversation || homeOpen || opening !== 'playing') return;
+    setHelpOpen(false);
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: true }),
+    );
+    setMapOpen(true);
+  };
+  const closeMap = () => {
+    window.dispatchEvent(
+      new CustomEvent('codeverse:overlay', { detail: false }),
+    );
+    emit('resume');
+    setMapOpen(false);
+  };
   const [helpOpen, setHelpOpen] = useState(false);
+  useOverlayFocus(
+    mapOpen || helpOpen || !!conversation,
+    mapOpen ? 'map' : helpOpen ? 'controls' : (conversation?.stage ?? 'none'),
+  );
   const diagnostics = new URLSearchParams(window.location.search).has(
     'diagnostics',
   );
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
+        ((e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement) &&
+          e.key !== 'Escape') ||
         e.repeat ||
         e.ctrlKey ||
         e.altKey ||
@@ -59,6 +150,15 @@ export function App() {
       )
         return;
       const k = e.key.toLowerCase();
+      if (homeOpen) return;
+      if (conversation) {
+        if (k === 'escape' || k === 'e') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          emit('dismiss');
+        }
+        return;
+      }
       if (opening !== 'playing') {
         if (k === 'escape' && opening === 'intro') setOpening('menu');
         return;
@@ -73,12 +173,24 @@ export function App() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (k === 'm') {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: !mapOpen }),
+          );
+          if (mapOpen) emit('resume');
           setMapOpen((v) => !v);
           setHelpOpen(false);
         } else if (k === 'h') {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: !helpOpen }),
+          );
+          if (helpOpen) emit('resume');
           setHelpOpen((v) => !v);
           setMapOpen(false);
         } else {
+          window.dispatchEvent(
+            new CustomEvent('codeverse:overlay', { detail: false }),
+          );
+          emit('resume');
           setMapOpen(false);
           setHelpOpen(false);
         }
@@ -86,19 +198,14 @@ export function App() {
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [mapOpen, helpOpen, opening]);
+  }, [mapOpen, helpOpen, opening, homeOpen, conversation]);
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent('codeverse:overlay', {
-        detail: mapOpen || helpOpen || opening !== 'playing',
+        detail: homeOpen || mapOpen || helpOpen || opening !== 'playing',
       }),
     );
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('codeverse:overlay', { detail: false }),
-      );
-    };
-  }, [mapOpen, helpOpen, opening, status.phase]);
+  }, [mapOpen, helpOpen, opening, homeOpen, status.phase]);
   useEffect(() => {
     if (status.phase !== 'ready') return;
     window.dispatchEvent(
@@ -126,24 +233,58 @@ export function App() {
     }
     setHasPlayed(true);
     setOpening('playing');
+    if (!hasSavedAppearance()) openHome();
     setSettingsOpen(false);
     setHelpOpen(false);
     emit('resume');
   };
   const [game, setGame] = useState<GameState>(INITIAL_GAME_STATE);
+  const retry = () => {
+    setStatus({ phase: 'loading' });
+    setLoading({ stage: 'Starting a clean graphics session' });
+    setHomeOpen(false);
+    setMapOpen(false);
+    setHelpOpen(false);
+    setConversation(null);
+    setOpening('menu');
+    setGame({ ...INITIAL_GAME_STATE });
+    setHasPlayed(!!readCheckpoint());
+    setSessionId((v) => v + 1);
+  };
   useEffect(() => {
     const update = (e: Event) => setGame((e as CustomEvent<GameState>).detail);
     window.addEventListener('codeverse:state', update);
     return () => window.removeEventListener('codeverse:state', update);
   }, []);
-  const route = destination
-    ? cityRoute({ x: game.x, z: game.z }, destination)
-    : [];
-  const chooseDestination = (p: Position2 | null) =>
-    setDestination(p ? roadAnchor(p) : null);
+  const objectiveActive = !['available', 'complete'].includes(
+    game.objective.stage,
+  );
+  const guidanceTarget =
+    destination ??
+    (objectiveActive
+      ? game.objective.stage === 'vehicle'
+        ? game.availableVehicle
+        : CITY_ARRIVAL
+      : null);
+  const route = useMemo(
+    () =>
+      guidanceTarget ? cityRoute({ x: game.x, z: game.z }, guidanceTarget) : [],
+    [guidanceTarget, game.x, game.z],
+  );
+  const activeAction = game.actions.find((a) => a.id === game.selectedAction);
+  const startDrive = () => {
+    setDestination(null);
+    emit('objective-start');
+  };
+  const chooseDestination = (p: Position2 | null) => {
+    if (!p || insideCity(p)) setDestination(p ? roadAnchor(p) : null);
+  };
   return (
     <main className="application" data-phase={status.phase}>
-      <GraphicsViewport onStatus={setStatus} />
+      <GraphicsViewport key={sessionId} onStatus={setStatus} />
+      {homeOpen && status.phase === 'ready' && (
+        <CharacterHome firstVisit={!hasSavedAppearance()} onClose={closeHome} />
+      )}
       {mapOpen && opening === 'playing' && (
         <CityMap
           x={game.x}
@@ -152,10 +293,18 @@ export function App() {
           destination={destination}
           route={route}
           onDestination={chooseDestination}
-          onClose={() => setMapOpen(false)}
+          onClose={closeMap}
+          onHome={openHome}
+          objective={game.objective}
+          onStartObjective={startDrive}
+          vehicle={game.availableVehicle}
+          onControls={() => {
+            setMapOpen(false);
+            setHelpOpen(true);
+          }}
         />
       )}
-      <header className="brandbar" hidden={opening !== 'playing'}>
+      <header className="brandbar" hidden={opening !== 'playing' || homeOpen}>
         <div className="brand">
           <span className="brand-symbol" aria-hidden="true">
             C<span>V</span>
@@ -172,7 +321,13 @@ export function App() {
           <h1>
             Opening the city<span>.</span>
           </h1>
-          <p>Preparing the world, character and graphics backend.</p>
+          <p>{loading.stage}</p>
+          {loading.total && (
+            <label>
+              {loading.completed} / {loading.total} bundles
+              <progress max={loading.total} value={loading.completed} />
+            </label>
+          )}
           <div className="loading-track">
             <span />
           </div>
@@ -193,17 +348,15 @@ export function App() {
             HTTPS or localhost. Check your GPU driver, network and required
             asset files.
           </p>
-          <button onClick={() => window.location.reload()}>
-            Retry initialization ↗
-          </button>
+          <button onClick={retry}>Retry initialization ↗</button>
           <small>
             Forced renderer modes never fall back to another backend.
           </small>
         </section>
       )}
-      {status.phase === 'ready' && opening !== 'playing' && (
+      {status.phase === 'ready' && opening !== 'playing' && !homeOpen && (
         <section
-          className={`opening opening-${opening}`}
+          className={`opening opening-state-${opening}`}
           aria-label="CodeVerse main menu"
         >
           <div className="cinema-top" />
@@ -230,6 +383,17 @@ export function App() {
               <button autoFocus onClick={play}>
                 {hasPlayed ? 'Continue' : 'Play'}
               </button>
+              {hasPlayed && (
+                <button
+                  onClick={() => {
+                    emit('reset');
+                    play();
+                  }}
+                >
+                  New exploration
+                </button>
+              )}
+              <button onClick={openHome}>Character / Home</button>
               <button onClick={() => setSettingsOpen((v) => !v)}>
                 Settings
               </button>
@@ -256,6 +420,15 @@ export function App() {
                     value={exposure}
                     onChange={(e) => setExposure(Number(e.target.value))}
                   />
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!muted}
+                      onChange={(e) => setMuted(!e.target.checked)}
+                    />{' '}
+                    Procedural interface & footstep sounds
+                  </label>
+                  <button onClick={retry}>Restart graphics session</button>
                   <button
                     onClick={() => {
                       setOpening('intro');
@@ -291,7 +464,7 @@ export function App() {
           <span className="opening-location">CENTRAL PLAZA · CODEVERSE</span>
         </section>
       )}
-      {status.phase === 'ready' && opening === 'playing' && (
+      {status.phase === 'ready' && opening === 'playing' && !homeOpen && (
         <>
           {!mapOpen && !helpOpen && (
             <MiniMap
@@ -300,7 +473,7 @@ export function App() {
               heading={game.heading}
               health={game.health}
               route={route}
-              onOpen={() => setMapOpen(true)}
+              onOpen={openMap}
             />
           )}
           {game.health <= 0 && (
@@ -343,66 +516,150 @@ export function App() {
               {status.diagnostics.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'}
             </span>
             <span className="separator">/</span>
-            <span>DAYLIGHT</span>
+            <span>LIVING CITY</span>
             {status.diagnostics.fallbackReason && (
               <p data-testid="fallback-reason">
                 Fallback: {status.diagnostics.fallbackReason}
               </p>
             )}
           </aside>
-          {canShowInteraction(game) && !mapOpen && !helpOpen && (
-            <div className="interaction-prompt" data-testid="interact-prompt">
-              <kbd>E</kbd>
-              <div>
-                <strong>
-                  {game.driving
-                    ? 'Exit vehicle'
-                    : game.interactionDisabled || game.interactionLabel
-                      ? game.interactionDisabled || game.interactionLabel
-                      : game.nearVehicle
-                        ? 'Enter vehicle'
-                        : 'Discover CodeVerse'}
-                </strong>
-                <span>
-                  {game.seated
-                    ? 'E to stand when ready'
-                    : game.interactionLabel === 'Sit'
-                      ? 'Take a seat'
-                      : game.driving
-                        ? 'Leave the driver seat'
-                        : game.nearVehicle
-                          ? 'Driver seat'
-                          : 'Central Plaza information'}
-                </span>
+          {!mapOpen &&
+            !helpOpen &&
+            !game.interacting &&
+            !game.paused &&
+            game.health > 0 && (
+              <aside
+                className="drive-objective"
+                aria-label="Drive to the City objective"
+                data-stage={game.objective.stage}
+              >
+                <small>
+                  {game.objective.stage === 'complete'
+                    ? 'ARRIVED'
+                    : 'ORIENTATION DRIVE'}
+                </small>
+                <strong>Drive to the City</strong>
+                <p>{driveInstruction(game.objective)}</p>
+                {game.objective.stage === 'available' ? (
+                  <button onClick={startDrive}>Start drive</button>
+                ) : (
+                  <span>
+                    {Math.floor(game.objective.metres)} m driven · River Gardens
+                  </span>
+                )}
+              </aside>
+            )}
+          {!mapOpen &&
+            !helpOpen &&
+            !game.paused &&
+            !game.interacting &&
+            !game.driving &&
+            !game.seated &&
+            game.health > 0 && (
+              <div
+                className="interaction-reticle"
+                data-testid="interaction-reticle"
+                data-active={!!game.aimedTarget}
+                aria-hidden="true"
+              />
+            )}
+          {canShowInteraction(game) &&
+            !mapOpen &&
+            !helpOpen &&
+            game.actions.length > 0 && (
+              <div
+                className="interaction-prompt contextual-actions"
+                data-mode={game.driving ? 'vehicle' : 'on-foot'}
+                data-testid="interact-prompt"
+                aria-label={
+                  game.driving ? 'Vehicle controls' : 'Nearby actions'
+                }
+              >
+                <div className="action-title">
+                  <kbd>E</kbd>
+                  <button
+                    className="action-primary"
+                    disabled={!!activeAction?.disabled}
+                    aria-pressed="true"
+                    onClick={() =>
+                      activeAction &&
+                      window.dispatchEvent(
+                        new CustomEvent('codeverse:action', {
+                          detail: activeAction.id,
+                        }),
+                      )
+                    }
+                  >
+                    {game.interactionLabel}
+                  </button>
+                  {game.actions.length > 1 && <small>Q · next target</small>}
+                </div>
+                <p>
+                  {game.interactionDisabled ??
+                    game.actions.find((a) => a.id === game.selectedAction)
+                      ?.hint}
+                </p>
+                <div className="action-options">
+                  {game.actions
+                    .filter((action) => action.id !== game.selectedAction)
+                    .map((action) => (
+                      <button
+                        key={action.id}
+                        disabled={!!action.disabled}
+                        aria-pressed={action.id === game.selectedAction}
+                        onClick={() =>
+                          window.dispatchEvent(
+                            new CustomEvent('codeverse:action', {
+                              detail: action.id,
+                            }),
+                          )
+                        }
+                      >
+                        {action.label}
+                        {action.disabled && <small>{action.disabled}</small>}
+                      </button>
+                    ))}
+                </div>
               </div>
-            </div>
-          )}
-          {!mapOpen && !helpOpen && !game.paused && game.health > 0 && (
-            <nav className="game-actions" aria-label="Game menu">
-              <button onClick={() => setMapOpen(true)}>
-                <kbd>M</kbd> Map
-              </button>
-              <button onClick={() => setHelpOpen(true)}>
-                <kbd>H</kbd> Controls
-              </button>
-              {game.driving && (
-                <output aria-label="Vehicle speed">
-                  {Math.round(game.speed * 3.6)}{' '}
-                  <small>km/h · V {game.cameraView}</small>
-                </output>
-              )}
-            </nav>
-          )}
+            )}
+          {!mapOpen &&
+            !helpOpen &&
+            !game.paused &&
+            !game.interacting &&
+            game.health > 0 && (
+              <nav className="game-actions" aria-label="Game menu">
+                <button
+                  aria-label="Open controls"
+                  onClick={() => setHelpOpen(true)}
+                >
+                  <span aria-hidden="true">?</span> Controls
+                </button>
+                {game.driving && (
+                  <output aria-label="Vehicle speed">
+                    {Math.round(game.speed * 3.6)}{' '}
+                    <small>km/h · {game.cameraView}</small>
+                  </output>
+                )}
+              </nav>
+            )}
           {helpOpen && (
-            <div className="modal-scrim">
+            <div className="controls-shell">
               <section
                 className="info-panel"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Controls and accessibility"
               >
+                <button
+                  className="controls-close"
+                  autoFocus
+                  aria-label="Close controls"
+                  onClick={() => setHelpOpen(false)}
+                >
+                  Close ×
+                </button>
                 <span className="eyebrow">CODEVERSE</span>
-                <h2>Make yourself at home.</h2>
+                <h2>Your controls.</h2>
                 <dl className="control-list">
                   <dt>Walk / steer</dt>
                   <dd>WASD or arrow keys</dd>
@@ -416,7 +673,10 @@ export function App() {
                   <dt>Look / zoom</dt>
                   <dd>Drag mouse / mouse wheel</dd>
                   <dt>Interact / enter / exit</dt>
-                  <dd>E (stop vehicle to exit)</dd>
+                  <dd>
+                    E · Q cycles nearby targets; buttons select directly. Stop
+                    in a clear space to exit a vehicle.
+                  </dd>
                   <dt>Accelerate / reverse / brake</dt>
                   <dd>W / S / Space</dd>
                   <dt>Driving camera</dt>
@@ -457,22 +717,13 @@ export function App() {
                       : ''}
                   </p>
                 </details>
-                <button autoFocus onClick={() => setHelpOpen(false)}>
+                <button onClick={() => setHelpOpen(false)}>
                   Back to the city
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    emit('reset');
-                    setHelpOpen(false);
-                  }}
-                >
-                  Return to Central Plaza
                 </button>
               </section>
             </div>
           )}
-          {game.interacting && !mapOpen && !helpOpen && (
+          {game.interacting && !conversation && !mapOpen && !helpOpen && (
             <div className="modal-scrim">
               <section
                 className="info-panel"
@@ -504,6 +755,53 @@ export function App() {
                   Back to the plaza <span>↗</span>
                 </button>
                 <small>Press E or Escape to close</small>
+              </section>
+            </div>
+          )}
+          {conversation && !mapOpen && !helpOpen && (
+            <div className="conversation-scrim">
+              <section
+                className="resident-dialogue"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Resident conversation"
+              >
+                <small>
+                  {conversation.district} / {conversation.role}
+                </small>
+                <h2>{conversation.name}</h2>
+                <p>{conversation.message}</p>
+                {conversation.stage === 'greeting' ? (
+                  <button
+                    autoFocus
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent('codeverse:conversation-action', {
+                          detail: 'directions',
+                        }),
+                      )
+                    }
+                  >
+                    Ask about this neighbourhood
+                  </button>
+                ) : (
+                  <button
+                    autoFocus
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent('codeverse:conversation-action', {
+                          detail: 'mark',
+                        }),
+                      )
+                    }
+                  >
+                    Mark {conversation.destination?.label} on map
+                  </button>
+                )}
+                <button className="secondary" onClick={() => emit('dismiss')}>
+                  Goodbye <kbd>Esc</kbd>
+                </button>
+                <small>Exploration paused · No quest started</small>
               </section>
             </div>
           )}

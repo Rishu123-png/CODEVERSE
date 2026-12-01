@@ -161,16 +161,52 @@ export async function createWorldStreaming(
     }
   };
   let active: Promise<void> | undefined;
-  const request = (p: { x: number; z: number }) => {
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let latestFocus: { x: number; z: number } | undefined;
+  // Recovery is session-owned, not simulation-owned: menu/studio pause must
+  // not strand a failed district. Only already-required current chunks retry.
+  const scheduleRecovery = () => {
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    retryTimer = undefined;
+    if (cancelled() || !latestFocus) return;
+    const pending = chunks.flatMap((c) => {
+      const distance = chunkDistance(latestFocus!, c.bounds);
+      const keys = [
+        ...(!resident.has(c.id) && chunkWanted(distance, false)
+          ? [`${c.id}:detail`]
+          : []),
+        ...(!resident.has(c.id) && !proxies.has(c.id) && distance < 300
+          ? [`${c.id}:lod`]
+          : []),
+      ];
+      return keys
+        .map((k) => failures.get(k))
+        .filter((f) => f && f.attempts < 4);
+    });
+    if (!pending.length) return;
+    const delay = Math.max(
+      1,
+      Math.min(...pending.map((f) => f!.retryAt)) - performance.now(),
+    );
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      if (!cancelled() && latestFocus) void request(latestFocus);
+    }, delay);
+  };
+  const request = (p: { x: number; z: number }): Promise<void> => {
+    latestFocus = streamingFocus(p);
     if (active) return active;
     active = update(streamingFocus(p)).finally(() => {
       active = undefined;
+      scheduleRecovery();
     });
     return active;
   };
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    retryTimer = undefined;
     cancel();
     signal.removeEventListener('abort', cancel);
     signal.removeEventListener('abort', dispose);

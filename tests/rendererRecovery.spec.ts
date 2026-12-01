@@ -1,3 +1,4 @@
+import { enterCity } from './enterCity';
 import { expect, test } from '@playwright/test';
 
 test('unsupported WebGPU falls back and a transient near-district 503 recovers', async ({
@@ -28,6 +29,9 @@ test('unsupported WebGPU falls back and a transient near-district 503 recovers',
       configurable: true,
     });
   });
+  await page.route('**/assets/library/retired-gardener.glb', (route) =>
+    route.fulfill({ status: 503, body: 'Deliberate optional resident outage' }),
+  );
   await page.goto('/?renderer=auto&renderAudit=1');
   await page.waitForFunction(
     () =>
@@ -47,6 +51,12 @@ test('unsupported WebGPU falls back and a transient near-district 503 recovers',
     undefined,
     { timeout: 60_000 },
   );
+  await enterCity(page);
+  expect(
+    await page.evaluate(
+      () => window.__CODEVERSE__!.city.unavailableOptionalResidents,
+    ),
+  ).toContain('retired-gardener');
   expect(attempts).toBeGreaterThanOrEqual(2);
   expect(
     await page.evaluate(() => window.__renderScene!.getEngine().getClassName()),

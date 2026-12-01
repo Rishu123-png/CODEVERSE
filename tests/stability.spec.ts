@@ -1,3 +1,5 @@
+import { mkdir, appendFile } from 'node:fs/promises';
+import { enterCity } from './enterCity';
 import { expect, test } from '@playwright/test';
 
 // Accelerated loaded-controller soak, not an FPS benchmark or native-time
@@ -7,7 +9,9 @@ import { expect, test } from '@playwright/test';
 test('continuous city return trips, resource retirement and collision recovery', async ({
   page,
 }) => {
-  test.setTimeout(1_200_000);
+  // Allocation stacks and JSON transfer are diagnostic overhead, not a new
+  // gameplay/performance result. Normal run and resource allowance unchanged.
+  test.setTimeout(process.env.TRACE_RESOURCES === '1' ? 2_700_000 : 1_200_000);
   await page.setViewportSize({ width: 192, height: 240 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -25,7 +29,22 @@ test('continuous city return trips, resource retirement and collision recovery',
   await page.addInitScript(() =>
     localStorage.setItem('codeverse:visited', '1'),
   );
-  await page.goto('/?renderer=webgl2&renderAudit=1');
+  const tracing = process.env.TRACE_RESOURCES === '1';
+  if (tracing) {
+    await mkdir('artifacts/resource-retirement', { recursive: true });
+    await page.exposeBinding('__resourceTraceFlush', async (_source, entry) => {
+      await appendFile(
+        'artifacts/resource-retirement/' +
+          (process.env.TRACE_RUN ?? 'baseline') +
+          '.jsonl',
+        JSON.stringify(entry) + '\n',
+      );
+    });
+  }
+  await page.goto(
+    '/?renderer=webgl2&renderAudit=1' + (tracing ? '&resourceTrace=1' : ''),
+  );
+  await enterCity(page);
   await page.waitForFunction(
     () => !!window.__CODEVERSE__ && !!window.__renderScene,
     undefined,
@@ -40,6 +59,30 @@ test('continuous city return trips, resource retirement and collision recovery',
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__CODEVERSE__!.driving);
   const result = await page.evaluate(async () => {
+    const trace = window.__RESOURCE_TRACE__;
+    const flush = async (label?: string) => {
+      if (!trace) return;
+      const snapshot = label ? trace.snapshot(label) : undefined;
+      const events = trace.drain();
+      // Bounded IPC batches keep diagnostics from exhausting the Playwright
+      // worker while serializing the initial full-city inventory.
+      for (let i = 0; i < events.length; i += 500)
+        await window.__resourceTraceFlush!({
+          events: events.slice(i, i + 500),
+        });
+      if (snapshot) {
+        const { resources, ...snapshotMeta } = snapshot;
+        await window.__resourceTraceFlush!({ snapshotMeta });
+        for (const [kind, rows] of Object.entries(resources))
+          for (let i = 0; i < rows.length; i += 300)
+            await window.__resourceTraceFlush!({
+              snapshotPart: { label, kind, rows: rows.slice(i, i + 300) },
+            });
+        await window.__resourceTraceFlush!({ snapshotEnd: label });
+      }
+    };
+    trace?.stage('driving-start');
+    await flush('driving-start');
     const scene = window.__renderScene!,
       engine = scene.getEngine();
     const loops = [...engine.activeRenderLoops],
@@ -124,6 +167,7 @@ test('continuous city return trips, resource retirement and collision recovery',
         await stream.inspectDistrict(c);
         for (const id of stream.streaming().resident) chunks.add(id);
         if (frames % 600 === 0) render();
+        await flush();
         await new Promise((r) => setTimeout(r, 0));
       }
     };
@@ -181,6 +225,7 @@ test('continuous city return trips, resource retirement and collision recovery',
       ])
         await driveTo(x, z, r);
       for (let lap = 0; lap < 3; lap++) {
+        trace?.stage(`lap-${lap + 1}`);
         for (const [x, z, r] of [
           [30.75, 342, 2],
           [31, 350, 1.1],
@@ -204,6 +249,7 @@ test('continuous city return trips, resource retirement and collision recovery',
         await stream.inspectDistrict(car());
         render();
         samples.push(sample());
+        await flush(`return-${lap + 1}`);
         console.log(
           'soak return',
           JSON.stringify({
@@ -214,6 +260,7 @@ test('continuous city return trips, resource retirement and collision recovery',
           }),
         );
       }
+      trace?.stage('collision-recovery');
       // Continuous drive to a real boundary contact; no injected health/contact.
       await driveTo(30.75, 440, 2);
       clear();
@@ -244,6 +291,7 @@ test('continuous city return trips, resource retirement and collision recovery',
       for (let i = 0; i < 30; i++)
         scene.onBeforeAnimationsObservable.notifyObservers(scene);
       clear();
+      await flush('finished');
       return {
         distance,
         frames,
@@ -260,6 +308,7 @@ test('continuous city return trips, resource retirement and collision recovery',
         stream: stream.streaming(),
       };
     } finally {
+      await flush('finally');
       clear();
       engine.getDeltaTime = getDelta;
       for (const loop of loops) engine.runRenderLoop(loop);

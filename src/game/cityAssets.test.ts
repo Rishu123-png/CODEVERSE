@@ -73,7 +73,9 @@ it('packages distinct licensed jacket/boots and shorts/trainers silhouettes', ()
     expect(g.animations.map((a: { name: string }) => a.name).sort()).toEqual([
       'Idle',
       'Run',
+      'Sit',
       'SitBench',
+      'SitUrban',
       'Walk',
     ]);
   }

@@ -374,3 +374,80 @@ it('retires distant parked/moving renderers with hysteresis but never the occupi
   expect(vehicleRenderWanted(150, false, false)).toBe(true);
   expect(vehicleRenderWanted(500, true, false)).toBe(true);
 });
+
+describe('M3 contextual target dispatch', () => {
+  it('keeps all options, prioritizes usable targets and revalidates stale UI dispatch', () => {
+    const registry = new InteractionRegistry();
+    let used = '',
+      near = true;
+    registry.register(() =>
+      near
+        ? [
+            {
+              id: 'seat',
+              position: { x: 0, z: 1 },
+              radius: 2,
+              priority: 4,
+              label: 'Sit',
+              disabled: 'Occupied',
+              perform() {
+                used = 'seat';
+              },
+            },
+            {
+              id: 'resident',
+              position: { x: 0, z: 1 },
+              radius: 2,
+              priority: 3,
+              label: 'Talk',
+              perform() {
+                used = 'resident';
+              },
+            },
+            {
+              id: 'vehicle',
+              position: { x: 1, z: 0 },
+              radius: 4.4,
+              priority: 2,
+              label: 'Enter hatchback',
+              perform() {
+                used = 'vehicle';
+              },
+            },
+          ]
+        : [],
+    );
+    expect(registry.available({ x: 0, z: 0 }).map((i) => i.id)).toEqual([
+      'resident',
+      'vehicle',
+      'seat',
+    ]);
+    expect(registry.trigger('seat', { x: 0, z: 0 })).toBe(false);
+    expect(used).toBe('');
+    expect(registry.trigger('vehicle', { x: 0, z: 0 })).toBe(true);
+    expect(used).toBe('vehicle');
+    near = false;
+    expect(registry.trigger('vehicle', { x: 0, z: 0 })).toBe(false);
+  });
+  it('rejects invalid targets, respects facing/range and unregisters without leftovers', () => {
+    const registry = new InteractionRegistry();
+    const action = {
+      id: 'a',
+      label: 'Talk',
+      position: { x: 0, z: 1 },
+      directional: true,
+      radius: 2,
+      priority: 1,
+      perform() {},
+    };
+    const off = registry.register(() => [
+      action,
+      { ...action, id: 'nan', position: { x: NaN, z: 0 } },
+    ]);
+    expect(registry.available({ x: 0, z: 0 }, { x: 0, z: -1 })).toEqual([]);
+    expect(registry.trigger('a', { x: 0, z: 5 })).toBe(false);
+    expect(registry.available({ x: 0, z: 0 }, { x: 0, z: 1 })).toHaveLength(1);
+    off();
+    expect(registry.available({ x: 0, z: 0 })).toEqual([]);
+  });
+});

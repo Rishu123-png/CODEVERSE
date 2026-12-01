@@ -93,5 +93,6 @@
       "gitBlob": "e008b9abf4901a2f23f32cb9d1e2bc7ef5a60587",
       "sha256": "282684b09dd7e3b7b521387240855773f419a90c67ba58ff9ad478a7ec01cc93"
     }
-  ]
+  ],
+  "characterPilotChanges": "Additional limb-length-constrained Sit and SitUrban steering samples on adult-01, adult-04 and adult-07 using scripts/art/prepare-player-poses.mjs; existing embedded image bytes retained exactly. The shared runtime head material roughness is 0.58. Not a new character art source or independent clothing/footwear system."
 }

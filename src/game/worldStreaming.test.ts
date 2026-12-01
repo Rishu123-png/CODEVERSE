@@ -17,6 +17,7 @@ const chunks = [0, 1000].map((x, i) => ({
   proxies: [],
 }));
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   mockLoad.mockReset();
@@ -227,4 +228,37 @@ describe('district resource ownership', () => {
       }
     },
   );
+});
+
+it('recovers without simulation/render updates and cancels its backoff timer on disposal', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const s = setup();
+  let clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const stream = await createWorldStreaming(
+      s.scene,
+      s.abort.signal,
+      vi.fn(),
+      vi.fn(),
+    );
+    mockLoad.mockRejectedValueOnce(Error('temporary 503'));
+    await stream.prime({ x: 0, z: 0 });
+    expect(stream.diagnostics().failed).toEqual(['district-0']);
+    clock = 1001;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(stream.diagnostics().resident).toContain('district-0');
+    expect(stream.diagnostics().failed).toEqual([]);
+    mockLoad.mockRejectedValue(Error('offline'));
+    await stream.prime({ x: 1000, z: 0 });
+    const calls = mockLoad.mock.calls.length;
+    stream.dispose();
+    clock += 30000;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(mockLoad).toHaveBeenCalledTimes(calls);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    s.cleanup();
+  }
 });

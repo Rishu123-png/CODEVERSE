@@ -69,6 +69,9 @@ function fixture() {
     };
   }
   vi.stubGlobal('document', {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    hidden: false,
     createElement: () => {
       const c = makeCanvas();
       canvases.push(c);
@@ -274,4 +277,62 @@ it('cleans a world that finishes asynchronously after cancellation', async () =>
   expect(mocks.gameDispose).toHaveBeenCalledOnce();
   expect(mocks.engines[0].runRenderLoop).not.toHaveBeenCalled();
   expect(mocks.scene.dispose).toHaveBeenCalledOnce();
+});
+
+it('stops hidden-tab rendering and does not resurrect a disposed session on visibility', async () => {
+  const f = fixture();
+  const session = await createRenderer(
+    f.host,
+    'webgl2',
+    f.controller.signal,
+    f.resize,
+    f.lost,
+  );
+  const handler = vi
+    .mocked(document.addEventListener)
+    .mock.calls.find(([name]) => name === 'visibilitychange')![1] as () => void;
+  Object.defineProperty(document, 'hidden', {
+    value: true,
+    configurable: true,
+  });
+  handler();
+  expect(mocks.engines[0].stopRenderLoop).toHaveBeenCalledOnce();
+  Object.defineProperty(document, 'hidden', {
+    value: false,
+    configurable: true,
+  });
+  handler();
+  expect(mocks.engines[0].runRenderLoop).toHaveBeenCalledTimes(2);
+  session.dispose();
+  handler();
+  expect(mocks.engines[0].runRenderLoop).toHaveBeenCalledTimes(2);
+  expect(document.removeEventListener).toHaveBeenCalledWith(
+    'visibilitychange',
+    handler,
+  );
+});
+it('routes a runtime render exception through one recoverable failure notification', async () => {
+  const f = fixture();
+  const session = await createRenderer(
+    f.host,
+    'webgl2',
+    f.controller.signal,
+    f.resize,
+    f.lost,
+  );
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const render = mocks.engines[0].runRenderLoop.mock
+      .calls[0][0] as () => void;
+    mocks.scene.render.mockImplementation(() => {
+      throw Error('device draw failed');
+    });
+    render();
+    render();
+    expect(f.lost).toHaveBeenCalledOnce();
+    expect(mocks.engines[0].stopRenderLoop).toHaveBeenCalledOnce();
+  } finally {
+    log.mockRestore();
+    session.dispose();
+  }
 });

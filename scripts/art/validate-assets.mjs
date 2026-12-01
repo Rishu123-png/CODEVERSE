@@ -35,6 +35,11 @@ const files = [
   ).map((s) => 'public/assets/library/' + s.file),
   ...manifest.flatMap((c) => ['public' + c.url, 'public' + c.lodUrl]),
   'public/assets/decoders/meshopt_decoder.js',
+  'public/assets/characters/graduation-cap.glb',
+  'public/assets/characters/fitted-wardrobe.glb',
+  'public/assets/characters/smart-glasses.glb',
+  'public/assets/characters/studio-stone.jpg',
+  'public/assets/characters/studio-oak.jpg',
 ];
 const assets = [];
 for (const file of new Set(files)) {

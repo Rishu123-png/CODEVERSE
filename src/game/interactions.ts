@@ -1,3 +1,4 @@
+import type { InteractionContext, InteractionMode } from './targeting';
 import { STREET_BENCHES } from './districtLayout';
 import { PUBLIC_SEATS } from './cityLayout';
 import { groundHeight, isBlocked, type Position2 } from './movement';
@@ -57,6 +58,12 @@ export interface Interaction {
   priority: number;
   label: string;
   disabled?: string;
+  hint?: string;
+  kind?: 'resident' | 'seat' | 'vehicle' | 'location' | 'door' | 'object';
+  mode?: InteractionMode | 'any';
+  eligible?: () => boolean;
+  targetHeight?: number;
+  targetRadius?: number;
   /** Seats require intent; doors/cars can retain their existing radial selection. */
   directional?: boolean;
   perform: () => void;
@@ -68,11 +75,25 @@ export class InteractionRegistry {
     this.providers.add(provider);
     return () => this.providers.delete(provider);
   }
-  nearest(p: Position2, forward?: Position2) {
+  available(p: Position2, forward?: Position2, context?: InteractionContext) {
+    const ids = new Set<string>();
     return [...this.providers]
       .flatMap((fn) => fn())
+      .filter((i) => {
+        if (ids.has(i.id)) return false;
+        ids.add(i.id);
+        return (
+          (!context ||
+            i.mode === 'any' ||
+            (i.mode ?? 'on-foot') === context.mode) &&
+          (!i.eligible || i.eligible())
+        );
+      })
       .filter(
-        (i) => Math.hypot(p.x - i.position.x, p.z - i.position.z) <= i.radius,
+        (i) =>
+          [i.position.x, i.position.z, i.radius].every(Number.isFinite) &&
+          i.radius > 0 &&
+          Math.hypot(p.x - i.position.x, p.z - i.position.z) <= i.radius,
       )
       .filter((i) => {
         if (!i.directional || !forward) return true;
@@ -84,12 +105,30 @@ export class InteractionRegistry {
           (dx * forward.x + dz * forward.z) / Math.max(0.001, d) > 0.55
         );
       })
+      .filter((i) => !context?.visible || context.visible(i))
       .sort(
         (a, b) =>
+          Number(!!a.disabled) - Number(!!b.disabled) ||
           b.priority - a.priority ||
           Math.hypot(p.x - a.position.x, p.z - a.position.z) -
-            Math.hypot(p.x - b.position.x, p.z - b.position.z),
-      )[0];
+            Math.hypot(p.x - b.position.x, p.z - b.position.z) ||
+          a.id.localeCompare(b.id),
+      );
+  }
+  nearest(p: Position2, forward?: Position2) {
+    return this.available(p, forward)[0];
+  }
+  /** Re-resolve at dispatch time: a stale React prompt cannot operate a departed target. */
+  trigger(
+    id: string,
+    p: Position2,
+    forward?: Position2,
+    context?: InteractionContext,
+  ) {
+    const action = this.available(p, forward, context).find((i) => i.id === id);
+    if (!action || action.disabled) return false;
+    action.perform();
+    return true;
   }
 }
 export class PlayerSeating {
@@ -121,22 +160,26 @@ export class PlayerSeating {
     };
     return true;
   }
-  stand(blocked: (p: Position2) => boolean = () => false) {
-    if (this.phase !== 'seated' || !this.seat) return false;
+  standTarget(blocked: (p: Position2) => boolean = () => false) {
+    if (this.phase !== 'seated' || !this.seat) return undefined;
     const s = this.seat;
     for (const side of [0, -0.7, 0.7]) {
       const p = {
         x: s.x + Math.sin(s.yaw) * 1.25 + Math.cos(s.yaw) * side,
         z: s.z + Math.cos(s.yaw) * 1.25 - Math.sin(s.yaw) * side,
       };
-      if (isBlocked(p.x, p.z) || blocked(p)) continue;
-      this.from = { ...this.target };
-      this.target = { ...p, y: groundHeight(p.z, p.x), yaw: s.yaw };
-      this.phase = 'standing-up';
-      this.elapsed = 0;
-      return true;
+      if (!isBlocked(p.x, p.z) && !blocked(p)) return p;
     }
-    return false;
+    return undefined;
+  }
+  stand(blocked: (p: Position2) => boolean = () => false) {
+    const p = this.standTarget(blocked);
+    if (!p || !this.seat) return false;
+    this.from = { ...this.target };
+    this.target = { ...p, y: groundHeight(p.z, p.x), yaw: this.seat.yaw };
+    this.phase = 'standing-up';
+    this.elapsed = 0;
+    return true;
   }
   update(dt: number) {
     if (!this.active) return;
