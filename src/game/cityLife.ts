@@ -1,3 +1,5 @@
+import { gameBridge } from './gameBridge';
+import type { CanopyVolume } from './cameraClearance';
 import { loadingStage } from '../graphics/loadingProgress';
 import { loadStreamedAsset } from './streamedAsset';
 import {
@@ -650,10 +652,8 @@ export async function createCityLife(
       actors.some((a) => Math.hypot(a.walker.x - x, a.walker.z - z) < 0.52);
     const conversations = new ResidentConversations();
     const publishConversation = () =>
-      window.dispatchEvent(
-        new CustomEvent('codeverse:conversation', {
-          detail: conversations.current ? { ...conversations.current } : null,
-        }),
+      gameBridge.publishConversation(
+        conversations.current ? { ...conversations.current } : null,
       );
     const endConversation = () => {
       const actor = actors.find((a) => a.id === conversations.current?.id);
@@ -680,11 +680,7 @@ export async function createCityLife(
           return true;
         }
         if (action === 'mark' && conversations.current?.destination) {
-          window.dispatchEvent(
-            new CustomEvent('codeverse:waypoint', {
-              detail: conversations.current.destination,
-            }),
-          );
+          gameBridge.publishWaypoint(conversations.current.destination);
         }
         endConversation();
         return false;
@@ -768,6 +764,28 @@ export async function createCityLife(
       },
       get vehicle() {
         return cars[occupiedCar].state;
+      },
+      cameraVolumes(out: CanopyVolume[]) {
+        out.length = 0;
+        for (let i = 0; i < cars.length; i++) {
+          if (driving && i === occupiedCar) continue;
+          const c = cars[i];
+          if (!c.root.isEnabled()) continue;
+          out.push({
+            center: { x: c.state.x, y: 0.6, z: c.state.z },
+            yaw: c.state.yaw,
+            radius: { x: 1.35, y: 0.8, z: 2.4 },
+          });
+        }
+        for (let i = 0; i < actors.length; i++) {
+          const a = actors[i];
+          if (!a.root.isEnabled()) continue;
+          out.push({
+            center: { x: a.walker.x, y: 0.9, z: a.walker.z },
+            radius: { x: 0.35, y: 0.9, z: 0.35 },
+          });
+        }
+        return out;
       },
       availableVehicles(p: Position2) {
         return cars

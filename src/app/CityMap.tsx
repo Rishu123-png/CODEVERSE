@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { WORLD_BOUNDS as b, WORLD_PARCELS } from '../game/cityLayout';
+import { CODING_CHALLENGES } from '../game/codingChallenges';
 import type { Position2 } from '../game/movement';
 import {
   CITY_ARRIVAL,
@@ -20,6 +21,7 @@ export function CityMap({
   onStartObjective,
   vehicle,
   onControls,
+  completedChallenges = [],
 }: {
   x: number;
   z: number;
@@ -33,6 +35,7 @@ export function CityMap({
   onStartObjective: () => void;
   vehicle: Position2 | null;
   onControls: () => void;
+  completedChallenges?: string[];
 }) {
   const [zoom, setZoom] = useState(1),
     [center, setCenter] = useState({ x: 0, z: 52 }),
@@ -53,6 +56,12 @@ export function CityMap({
     height = (b.maxZ - b.minZ + 180) / zoom,
     markerScale = width / 650;
   const active = !['available', 'complete'].includes(objective.stage);
+  const completedSet = new Set(completedChallenges);
+  const terminals = CODING_CHALLENGES.filter(
+    (c) =>
+      c.title.toLowerCase().includes(search.toLowerCase()) ||
+      c.district.toLowerCase().includes(search.toLowerCase()),
+  );
   const places = WORLD_PARCELS.filter((p) =>
     p.id.toLowerCase().includes(search.toLowerCase()),
   );
@@ -125,6 +134,20 @@ export function CityMap({
             <button onClick={() => choose({ x: 0, z: 28 }, 'Central Plaza')}>
               ◎ Central Plaza<small>Your starting district</small>
             </button>
+            {terminals.map((c) => {
+              const done = completedSet.has(c.id);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => choose({ x: c.x, z: c.z }, c.title)}
+                >
+                  {'</>'} {c.title}
+                  <small>
+                    {done ? 'Solved terminal' : `${c.difficulty} · +${c.xp} XP`}
+                  </small>
+                </button>
+              );
+            })}
             {places.map((p) => (
               <button
                 key={p.id}
@@ -362,6 +385,26 @@ export function CityMap({
                   RIVER GARDENS ARRIVAL
                 </text>
               </g>
+              {CODING_CHALLENGES.map((c) => {
+                const done = completedSet.has(c.id);
+                return (
+                  <g
+                    key={c.id}
+                    transform={`translate(${c.x} ${c.z}) scale(${markerScale})`}
+                  >
+                    <rect
+                      x="-6"
+                      y="-6"
+                      width="12"
+                      height="12"
+                      rx="2"
+                      fill={done ? '#5ce0a0' : '#48cfff'}
+                      stroke="#112a33"
+                      strokeWidth="2"
+                    />
+                  </g>
+                );
+              })}
               {vehicle && objective.stage === 'vehicle' && (
                 <g
                   transform={`translate(${vehicle.x} ${vehicle.z}) scale(${markerScale})`}
@@ -410,6 +453,7 @@ export function CityMap({
           <div className="map-legend">
             <span>▲ You</span>
             <span>◈ Arrival</span>
+            <span>■ Coding terminal</span>
             <span>⚑ Waypoint</span>
             <span>Dashed line: exploration boundary</span>
           </div>

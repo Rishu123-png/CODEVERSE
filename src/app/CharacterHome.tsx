@@ -3,6 +3,7 @@ import {
   savePlayerIdentity,
   playerName,
 } from '../game/playerIdentity';
+import { gameBridge } from '../game/gameBridge';
 import { useEffect, useRef, useState } from 'react';
 import {
   CHARACTER_OUTFITS,
@@ -109,7 +110,7 @@ export function CharacterHome({
       return;
     }
     setName(playerName(name));
-    window.dispatchEvent(new Event('codeverse:player-identity'));
+    gameBridge.sendCommand({ type: 'player-identity' });
     setBusy(true);
     setError('');
     closeAfter.current = exit;

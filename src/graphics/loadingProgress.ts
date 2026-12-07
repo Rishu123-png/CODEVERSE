@@ -1,3 +1,5 @@
+import { gameBridge } from '../game/gameBridge';
+
 export interface LoadingProgress {
   stage: string;
   completed?: number;
@@ -9,13 +11,5 @@ export function loadingStage(
   completed?: number,
   total?: number,
 ) {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.dispatchEvent === 'function'
-  )
-    window.dispatchEvent(
-      new CustomEvent<LoadingProgress>('codeverse:loading', {
-        detail: { stage, completed, total },
-      }),
-    );
+  gameBridge.publishLoading({ stage, completed, total });
 }

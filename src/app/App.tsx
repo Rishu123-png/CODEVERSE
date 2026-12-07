@@ -11,6 +11,11 @@ import { MiniMap } from './MiniMap';
 import { cityRoute, roadAnchor } from '../game/navigation';
 import type { Position2 } from '../game/movement';
 import { CityMap } from './CityMap';
+import { TerminalModal } from './TerminalModal';
+import { ProgressionHud } from './ProgressionHud';
+import type { CodingChallenge } from '../game/codingChallenges';
+import type { ProgressionSnapshot } from '../game/progression';
+import { gameBridge, type GameToast, type OpeningPhase } from '../game/gameBridge';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   GraphicsViewport,
@@ -21,8 +26,6 @@ import {
   canShowInteraction,
   type GameState,
 } from '../game/state';
-const emit = (name: string) =>
-  window.dispatchEvent(new Event('codeverse:' + name));
 export function App() {
   const [status, setStatus] = useState<GraphicsStatus>({ phase: 'loading' });
   const [destination, setDestination] = useState<Position2 | null>(null);
@@ -33,31 +36,36 @@ export function App() {
   const [conversation, setConversation] = useState<ResidentConversation | null>(
     null,
   );
+  const [terminal, setTerminal] = useState<CodingChallenge | null>(null);
+  const [progression, setProgression] = useState<ProgressionSnapshot | null>(
+    () => gameBridge.getProgression(),
+  );
+  const [toast, setToast] = useState<GameToast | null>(null);
   useEffect(() => {
-    const progress = (e: Event) =>
-      setLoading((e as CustomEvent<LoadingProgress>).detail);
-    const talk = (e: Event) =>
-      setConversation((e as CustomEvent<ResidentConversation | null>).detail);
-    const waypoint = (e: Event) =>
-      setDestination(roadAnchor((e as CustomEvent<Position2>).detail));
-    window.addEventListener('codeverse:loading', progress);
-    window.addEventListener('codeverse:conversation', talk);
-    window.addEventListener('codeverse:waypoint', waypoint);
+    const unsubs = [
+      gameBridge.onLoading(setLoading),
+      gameBridge.onConversation(setConversation),
+      gameBridge.onWaypoint((p) => setDestination(roadAnchor(p))),
+      gameBridge.onTerminal(setTerminal),
+      gameBridge.onProgression(setProgression),
+      gameBridge.onToast(setToast),
+    ];
     return () => {
-      window.removeEventListener('codeverse:loading', progress);
-      window.removeEventListener('codeverse:conversation', talk);
-      window.removeEventListener('codeverse:waypoint', waypoint);
+      for (const off of unsubs) off();
     };
   }, []);
-  const [opening, setOpening] = useState<'intro' | 'menu' | 'playing' | 'exit'>(
-    () => {
-      try {
-        return localStorage.getItem('codeverse:visited') ? 'menu' : 'intro';
-      } catch {
-        return 'intro';
-      }
-    },
-  );
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const [opening, setOpening] = useState<OpeningPhase>(() => {
+    try {
+      return localStorage.getItem('codeverse:visited') ? 'menu' : 'intro';
+    } catch {
+      return 'intro';
+    }
+  });
   const [hasPlayed, setHasPlayed] = useState(() => {
     try {
       return !!readCheckpoint();
@@ -73,7 +81,7 @@ export function App() {
     }
   });
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('codeverse:mute', { detail: muted }));
+    gameBridge.sendCommand({ type: 'mute', muted });
     try {
       localStorage.setItem('codeverse:muted', muted ? '1' : '0');
     } catch {
@@ -96,42 +104,40 @@ export function App() {
         opening === 'playing' && (confirmed || hasSavedAppearance());
       // Restore the gameplay camera/input in this event, not a later passive effect.
       characterCommand({ kind: 'close', requestId: 0 });
-      window.dispatchEvent(
-        new CustomEvent('codeverse:overlay', { detail: !resume }),
-      );
-      if (resume) emit('resume');
+      gameBridge.sendCommand({ type: 'overlay', open: !resume });
+      if (resume) gameBridge.sendCommand({ type: 'resume' });
       setHomeOpen(false);
       if (!confirmed && !hasSavedAppearance()) setOpening('menu');
     },
     [opening],
   );
   const openHome = () => {
-    window.dispatchEvent(
-      new CustomEvent('codeverse:overlay', { detail: true }),
-    );
+    gameBridge.sendCommand({ type: 'overlay', open: true });
     setMapOpen(false);
     setHelpOpen(false);
     setHomeOpen(true);
   };
   const openMap = () => {
-    if (conversation || homeOpen || opening !== 'playing') return;
+    if (conversation || terminal || homeOpen || opening !== 'playing') return;
     setHelpOpen(false);
-    window.dispatchEvent(
-      new CustomEvent('codeverse:overlay', { detail: true }),
-    );
+    gameBridge.sendCommand({ type: 'overlay', open: true });
     setMapOpen(true);
   };
   const closeMap = () => {
-    window.dispatchEvent(
-      new CustomEvent('codeverse:overlay', { detail: false }),
-    );
-    emit('resume');
+    gameBridge.sendCommand({ type: 'overlay', open: false });
+    gameBridge.sendCommand({ type: 'resume' });
     setMapOpen(false);
   };
   const [helpOpen, setHelpOpen] = useState(false);
   useOverlayFocus(
-    mapOpen || helpOpen || !!conversation,
-    mapOpen ? 'map' : helpOpen ? 'controls' : (conversation?.stage ?? 'none'),
+    mapOpen || helpOpen || !!conversation || !!terminal,
+    mapOpen
+      ? 'map'
+      : helpOpen
+        ? 'controls'
+        : terminal
+          ? `terminal-${terminal.id}`
+          : (conversation?.stage ?? 'none'),
   );
   const diagnostics = new URLSearchParams(window.location.search).has(
     'diagnostics',
@@ -151,11 +157,19 @@ export function App() {
         return;
       const k = e.key.toLowerCase();
       if (homeOpen) return;
+      if (terminal) {
+        if (k === 'escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          gameBridge.sendCommand({ type: 'terminal-close' });
+        }
+        return;
+      }
       if (conversation) {
         if (k === 'escape' || k === 'e') {
           e.preventDefault();
           e.stopImmediatePropagation();
-          emit('dismiss');
+          gameBridge.sendCommand({ type: 'dismiss' });
         }
         return;
       }
@@ -173,24 +187,18 @@ export function App() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (k === 'm') {
-          window.dispatchEvent(
-            new CustomEvent('codeverse:overlay', { detail: !mapOpen }),
-          );
-          if (mapOpen) emit('resume');
+          gameBridge.sendCommand({ type: 'overlay', open: !mapOpen });
+          if (mapOpen) gameBridge.sendCommand({ type: 'resume' });
           setMapOpen((v) => !v);
           setHelpOpen(false);
         } else if (k === 'h') {
-          window.dispatchEvent(
-            new CustomEvent('codeverse:overlay', { detail: !helpOpen }),
-          );
-          if (helpOpen) emit('resume');
+          gameBridge.sendCommand({ type: 'overlay', open: !helpOpen });
+          if (helpOpen) gameBridge.sendCommand({ type: 'resume' });
           setHelpOpen((v) => !v);
           setMapOpen(false);
         } else {
-          window.dispatchEvent(
-            new CustomEvent('codeverse:overlay', { detail: false }),
-          );
-          emit('resume');
+          gameBridge.sendCommand({ type: 'overlay', open: false });
+          gameBridge.sendCommand({ type: 'resume' });
           setMapOpen(false);
           setHelpOpen(false);
         }
@@ -198,27 +206,22 @@ export function App() {
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [mapOpen, helpOpen, opening, homeOpen, conversation]);
+  }, [mapOpen, helpOpen, opening, homeOpen, conversation, terminal]);
   useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent('codeverse:overlay', {
-        detail: homeOpen || mapOpen || helpOpen || opening !== 'playing',
-      }),
-    );
+    gameBridge.sendCommand({
+      type: 'overlay',
+      open: homeOpen || mapOpen || helpOpen || opening !== 'playing',
+    });
   }, [mapOpen, helpOpen, opening, homeOpen, status.phase]);
   useEffect(() => {
     if (status.phase !== 'ready') return;
-    window.dispatchEvent(
-      new CustomEvent('codeverse:opening', { detail: opening }),
-    );
+    gameBridge.sendCommand({ type: 'opening', phase: opening });
     if (opening !== 'intro') return;
     const timer = window.setTimeout(() => setOpening('menu'), 11000);
     return () => clearTimeout(timer);
   }, [opening, status.phase]);
   useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent('codeverse:exposure', { detail: exposure }),
-    );
+    gameBridge.sendCommand({ type: 'exposure', value: exposure });
     try {
       localStorage.setItem('codeverse:exposure', String(exposure));
     } catch {
@@ -236,7 +239,7 @@ export function App() {
     if (!hasSavedAppearance()) openHome();
     setSettingsOpen(false);
     setHelpOpen(false);
-    emit('resume');
+    gameBridge.sendCommand({ type: 'resume' });
   };
   const [game, setGame] = useState<GameState>(INITIAL_GAME_STATE);
   const retry = () => {
@@ -246,16 +249,13 @@ export function App() {
     setMapOpen(false);
     setHelpOpen(false);
     setConversation(null);
+    setTerminal(null);
     setOpening('menu');
     setGame({ ...INITIAL_GAME_STATE });
     setHasPlayed(!!readCheckpoint());
     setSessionId((v) => v + 1);
   };
-  useEffect(() => {
-    const update = (e: Event) => setGame((e as CustomEvent<GameState>).detail);
-    window.addEventListener('codeverse:state', update);
-    return () => window.removeEventListener('codeverse:state', update);
-  }, []);
+  useEffect(() => gameBridge.onState(setGame), []);
   const objectiveActive = !['available', 'complete'].includes(
     game.objective.stage,
   );
@@ -274,7 +274,7 @@ export function App() {
   const activeAction = game.actions.find((a) => a.id === game.selectedAction);
   const startDrive = () => {
     setDestination(null);
-    emit('objective-start');
+    gameBridge.sendCommand({ type: 'objective-start' });
   };
   const chooseDestination = (p: Position2 | null) => {
     if (!p || insideCity(p)) setDestination(p ? roadAnchor(p) : null);
@@ -302,6 +302,7 @@ export function App() {
             setMapOpen(false);
             setHelpOpen(true);
           }}
+          completedChallenges={progression?.completedChallenges ?? []}
         />
       )}
       <header className="brandbar" hidden={opening !== 'playing' || homeOpen}>
@@ -386,7 +387,7 @@ export function App() {
               {hasPlayed && (
                 <button
                   onClick={() => {
-                    emit('reset');
+                    gameBridge.sendCommand({ type: 'reset' });
                     play();
                   }}
                 >
@@ -495,7 +496,7 @@ export function App() {
                   onClick={() => {
                     setMapOpen(false);
                     setHelpOpen(false);
-                    emit('reset');
+                    gameBridge.sendCommand({ type: 'reset' });
                   }}
                 >
                   Recover at plaza <kbd>R</kbd>
@@ -506,6 +507,15 @@ export function App() {
           <aside className="district-label" aria-label="Current district">
             {game.district}
           </aside>
+          {progression &&
+            !mapOpen &&
+            !helpOpen &&
+            !terminal &&
+            !conversation &&
+            !game.paused &&
+            game.health > 0 && (
+              <ProgressionHud progression={progression} toast={toast} />
+            )}
           <aside
             className="session-info"
             aria-label="Renderer diagnostics"
@@ -583,11 +593,10 @@ export function App() {
                     aria-pressed="true"
                     onClick={() =>
                       activeAction &&
-                      window.dispatchEvent(
-                        new CustomEvent('codeverse:action', {
-                          detail: activeAction.id,
-                        }),
-                      )
+                      gameBridge.sendCommand({
+                        type: 'action',
+                        id: activeAction.id,
+                      })
                     }
                   >
                     {game.interactionLabel}
@@ -608,11 +617,10 @@ export function App() {
                         disabled={!!action.disabled}
                         aria-pressed={action.id === game.selectedAction}
                         onClick={() =>
-                          window.dispatchEvent(
-                            new CustomEvent('codeverse:action', {
-                              detail: action.id,
-                            }),
-                          )
+                          gameBridge.sendCommand({
+                            type: 'action',
+                            id: action.id,
+                          })
                         }
                       >
                         {action.label}
@@ -723,40 +731,56 @@ export function App() {
               </section>
             </div>
           )}
-          {game.interacting && !conversation && !mapOpen && !helpOpen && (
-            <div className="modal-scrim">
-              <section
-                className="info-panel"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Central Plaza information"
-              >
-                <span className="eyebrow">01 / YOUR STARTING POINT</span>
-                <h2>
-                  A place to begin<span>.</span>
-                </h2>
-                <p>
-                  Welcome to Central Plaza, the heart of CodeVerse. Explore the
-                  original landmark, planted courtyard and pedestrian
-                  connection.
-                </p>
-                <div className="info-line">
-                  <strong>CodeVerse Learning City</strong>
-                  <span>Original environment · first playable iteration</span>
-                </div>
-                <p className="muted">
-                  Academy activities and explorable building interiors are not
-                  implemented in this build. The connected city, initial
-                  pedestrians and concept-car driving are works in progress.
-                  This marker provides location information; it does not start a
-                  quest.
-                </p>
-                <button autoFocus onClick={() => emit('dismiss')}>
-                  Back to the plaza <span>↗</span>
-                </button>
-                <small>Press E or Escape to close</small>
-              </section>
-            </div>
+          {game.interacting &&
+            !conversation &&
+            !terminal &&
+            !mapOpen &&
+            !helpOpen && (
+              <div className="modal-scrim">
+                <section
+                  className="info-panel"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Central Plaza information"
+                >
+                  <span className="eyebrow">01 / YOUR STARTING POINT</span>
+                  <h2>
+                    A place to begin<span>.</span>
+                  </h2>
+                  <p>
+                    Welcome to Central Plaza, the heart of CodeVerse. Explore
+                    the original landmark, planted courtyard and pedestrian
+                    connection.
+                  </p>
+                  <div className="info-line">
+                    <strong>CodeVerse Learning City</strong>
+                    <span>Original environment · first playable iteration</span>
+                  </div>
+                  <p className="muted">
+                    Explore interactive coding terminals across the city to earn
+                    XP and level up. Building interiors remain outside this
+                    milestone.
+                  </p>
+                  <button
+                    autoFocus
+                    onClick={() => gameBridge.sendCommand({ type: 'dismiss' })}
+                  >
+                    Back to the plaza <span>↗</span>
+                  </button>
+                  <small>Press E or Escape to close</small>
+                </section>
+              </div>
+            )}
+          {terminal && !mapOpen && !helpOpen && (
+            <TerminalModal
+              challenge={terminal}
+              solved={
+                progression?.completedChallenges.includes(terminal.id) ?? false
+              }
+              onClose={() =>
+                gameBridge.sendCommand({ type: 'terminal-close' })
+              }
+            />
           )}
           {conversation && !mapOpen && !helpOpen && (
             <div className="conversation-scrim">
@@ -775,11 +799,10 @@ export function App() {
                   <button
                     autoFocus
                     onClick={() =>
-                      window.dispatchEvent(
-                        new CustomEvent('codeverse:conversation-action', {
-                          detail: 'directions',
-                        }),
-                      )
+                      gameBridge.sendCommand({
+                        type: 'conversation-action',
+                        action: 'directions',
+                      })
                     }
                   >
                     Ask about this neighbourhood
@@ -788,17 +811,19 @@ export function App() {
                   <button
                     autoFocus
                     onClick={() =>
-                      window.dispatchEvent(
-                        new CustomEvent('codeverse:conversation-action', {
-                          detail: 'mark',
-                        }),
-                      )
+                      gameBridge.sendCommand({
+                        type: 'conversation-action',
+                        action: 'mark',
+                      })
                     }
                   >
                     Mark {conversation.destination?.label} on map
                   </button>
                 )}
-                <button className="secondary" onClick={() => emit('dismiss')}>
+                <button
+                  className="secondary"
+                  onClick={() => gameBridge.sendCommand({ type: 'dismiss' })}
+                >
                   Goodbye <kbd>Esc</kbd>
                 </button>
                 <small>Exploration paused · No quest started</small>
@@ -818,14 +843,17 @@ export function App() {
                   Take a breather<span>.</span>
                 </h2>
                 <p>Movement is paused. Your position is preserved.</p>
-                <button autoFocus onClick={() => emit('resume')}>
+                <button
+                  autoFocus
+                  onClick={() => gameBridge.sendCommand({ type: 'resume' })}
+                >
                   Continue exploring ↗
                 </button>
                 <button
                   className="secondary"
                   onClick={() => {
-                    emit('reset');
-                    emit('resume');
+                    gameBridge.sendCommand({ type: 'reset' });
+                    gameBridge.sendCommand({ type: 'resume' });
                   }}
                 >
                   Return to the starting point
