@@ -1,8 +1,5 @@
 import * as B from './babylon';
-import {
-  CODING_CHALLENGES,
-  type CodingChallenge,
-} from './codingChallenges';
+import { CODING_CHALLENGES, type CodingChallenge } from './codingChallenges';
 import type { Interaction } from './interactions';
 import { groundHeight } from './movement';
 
@@ -136,7 +133,9 @@ export function createTerminalSystem(
         radius: 3.0,
         priority: 5,
         targetHeight: 1.35,
-        label: completed ? `Replay: ${challenge.title}` : `Code: ${challenge.title}`,
+        label: completed
+          ? `Replay: ${challenge.title}`
+          : `Code: ${challenge.title}`,
         hint: completed
           ? `Solved · ${challenge.district} · E to review`
           : `${challenge.difficulty} · +${challenge.xp} XP · E to open terminal`,
@@ -164,7 +163,7 @@ export function createTerminalSystem(
     },
     dispose() {
       for (const n of nodes) {
-        shadow.removeShadowCaster(n.root, true);
+        for (const m of n.root.getChildMeshes()) shadow.removeShadowCaster(m);
         n.root.dispose(false, false);
       }
       pedestalMat.dispose();

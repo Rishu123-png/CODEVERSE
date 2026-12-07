@@ -58,17 +58,25 @@ export function levelFromXp(totalXp: number): {
 }
 
 export function rankForLevel(level: number): string {
-  const index = Math.min(RANKS.length - 1, Math.floor((Math.max(1, level) - 1) / 2));
+  const index = Math.min(
+    RANKS.length - 1,
+    Math.floor((Math.max(1, level) - 1) / 2),
+  );
   return RANKS[index];
 }
 
-export function readChallengeDraft(challengeId: string, fallback: string): string {
+export function readChallengeDraft(
+  challengeId: string,
+  fallback: string,
+): string {
   try {
     const raw = localStorage.getItem(PROGRESSION_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<StoredProgression>;
     const draft = parsed?.drafts?.[challengeId];
-    return typeof draft === 'string' && draft.length <= 16000 ? draft : fallback;
+    return typeof draft === 'string' && draft.length <= 16000
+      ? draft
+      : fallback;
   } catch {
     return fallback;
   }
@@ -177,7 +185,9 @@ export class PlayerProgression {
     };
   }
 
-  discoverDistrict(district: DistrictName): ProgressionReward & { newlyDiscovered: boolean } {
+  discoverDistrict(
+    district: DistrictName,
+  ): ProgressionReward & { newlyDiscovered: boolean } {
     if (this.districts.has(district)) {
       const snapshot = this.snapshot();
       return {

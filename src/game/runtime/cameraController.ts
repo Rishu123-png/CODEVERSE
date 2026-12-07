@@ -1,3 +1,4 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import * as B from '../babylon';
 import { canopyClearance, type CanopyVolume } from '../cameraClearance';
 import { commitCameraPose } from '../cameraPose';
@@ -32,7 +33,7 @@ export class CameraController {
     private readonly crowns: CanopyVolume[],
   ) {}
 
-  private pickFilter = (m: B.AbstractMesh) =>
+  private pickFilter = (m: AbstractMesh) =>
     m.isPickable && m.isEnabled() && m.getTotalVertices() > 0;
 
   update(params: {

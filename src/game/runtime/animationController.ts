@@ -89,7 +89,9 @@ export class AnimationController {
       const incoming = this.clips[motion];
       if (incoming) {
         incoming.enableBlending =
-          motion === 'SitBench' || this.active === 'SitBench' || !seatTransition;
+          motion === 'SitBench' ||
+          this.active === 'SitBench' ||
+          !seatTransition;
         incoming.start(true);
         incoming.setWeightForAllAnimatables(gait ? 0 : 1);
         if (
@@ -142,10 +144,7 @@ export class AnimationController {
       const drivingClip = this.clips[seatPose];
       if (drivingClip) {
         drivingClip.speedRatio = 0;
-        const steer = Math.max(
-          0,
-          Math.min(1, ((steering * 2) / 0.9 + 1) / 2),
-        );
+        const steer = Math.max(0, Math.min(1, ((steering * 2) / 0.9 + 1) / 2));
         drivingClip.goToFrame(
           drivingClip.from + steer * (drivingClip.to - drivingClip.from),
         );

@@ -412,8 +412,7 @@ export async function setupPlanting(
         }
       }
     };
-    if (!reused)
-      place(container.rootNodes as B.TransformNode[], placements[0]);
+    if (!reused) place(container.rootNodes as B.TransformNode[], placements[0]);
     for (let i = reused ? 0 : 1; i < placements.length; i++) {
       const copyId = plantingCopyId++;
       const copy = container.instantiateModelsToScene(
@@ -547,7 +546,8 @@ export function setupPostProcessing(
   staticCasters: Set<AbstractMesh>,
 ) {
   const glazing = scene.materials.filter(
-    (m) => m instanceof B.PBRMaterial && /neutral low iron glazing/.test(m.name),
+    (m) =>
+      m instanceof B.PBRMaterial && /neutral low iron glazing/.test(m.name),
   ) as B.PBRMaterial[];
 
   const probe = new B.ReflectionProbe(

@@ -35,7 +35,10 @@ import {
 } from './movement';
 import { readPlayerIdentity } from './playerIdentity';
 import { PlayerProgression } from './progression';
-import { AnimationController, type PlayerAsset } from './runtime/animationController';
+import {
+  AnimationController,
+  type PlayerAsset,
+} from './runtime/animationController';
 import { CameraController } from './runtime/cameraController';
 import { ShadowController } from './runtime/shadowController';
 import {
@@ -588,12 +591,14 @@ export async function createGame(
     const publish = () => {
       visibility.clear();
       const action = currentAction();
-      const actions = contextualActions().map(({ id, label, disabled, hint }) => ({
-        id,
-        label,
-        disabled,
-        hint,
-      }));
+      const actions = contextualActions().map(
+        ({ id, label, disabled, hint }) => ({
+          id,
+          label,
+          disabled,
+          hint,
+        }),
+      );
       state = {
         ...state,
         playerIdentity,
@@ -1057,11 +1062,7 @@ export async function createGame(
       }
 
       scratchBefore.copyFrom(playerRoot.position);
-      if (
-        !worldActive ||
-        life.driving ||
-        seating.active
-      ) {
+      if (!worldActive || life.driving || seating.active) {
         locomotion.vx = locomotion.vz = 0;
       } else {
         const delta = stepLocomotion(

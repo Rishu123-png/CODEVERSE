@@ -35,7 +35,9 @@ type Listener<T> = (value: T) => void;
 export class GameBridge {
   private stateListeners = new Set<Listener<GameState>>();
   private loadingListeners = new Set<Listener<LoadingProgress>>();
-  private conversationListeners = new Set<Listener<ResidentConversation | null>>();
+  private conversationListeners = new Set<
+    Listener<ResidentConversation | null>
+  >();
   private waypointListeners = new Set<Listener<Position2>>();
   private progressionListeners = new Set<Listener<ProgressionSnapshot>>();
   private terminalListeners = new Set<Listener<CodingChallenge | null>>();

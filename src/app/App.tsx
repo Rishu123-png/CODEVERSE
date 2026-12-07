@@ -15,7 +15,11 @@ import { TerminalModal } from './TerminalModal';
 import { ProgressionHud } from './ProgressionHud';
 import type { CodingChallenge } from '../game/codingChallenges';
 import type { ProgressionSnapshot } from '../game/progression';
-import { gameBridge, type GameToast, type OpeningPhase } from '../game/gameBridge';
+import {
+  gameBridge,
+  type GameToast,
+  type OpeningPhase,
+} from '../game/gameBridge';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   GraphicsViewport,
@@ -777,9 +781,7 @@ export function App() {
               solved={
                 progression?.completedChallenges.includes(terminal.id) ?? false
               }
-              onClose={() =>
-                gameBridge.sendCommand({ type: 'terminal-close' })
-              }
+              onClose={() => gameBridge.sendCommand({ type: 'terminal-close' })}
             />
           )}
           {conversation && !mapOpen && !helpOpen && (
