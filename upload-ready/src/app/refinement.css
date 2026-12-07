@@ -1,0 +1,765 @@
+/* M3 refinement: world-first HUD and a navigable atlas, not a second HUD. */
+.drive-objective {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  width: 260px;
+  padding: 14px 17px;
+  border-left: 2px solid #e2bd7c;
+  background: linear-gradient(100deg, #12242ce8, #12242ca6);
+  border-radius: 0 8px 8px 0;
+  box-shadow: 0 5px 25px #0002;
+}
+.drive-objective small,
+.atlas-objective > small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1.8px;
+  color: #e5c997;
+  margin-bottom: 5px;
+}
+.drive-objective strong {
+  font-size: 15px;
+}
+.drive-objective p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c5d6d9;
+  margin: 7px 0;
+}
+.drive-objective span {
+  font-size: 10px;
+  color: #d4c5a7;
+}
+.drive-objective button {
+  padding: 6px 13px;
+  border: 1px solid #ad986c;
+  background: #d7bd86;
+  color: #102934;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.drive-objective[data-stage='complete'] {
+  border-color: #8cd7b3;
+}
+.drive-objective[data-stage='complete'] p {
+  color: #9de3c1;
+}
+.contextual-actions.interaction-prompt {
+  display: block;
+  max-width: 420px;
+  min-width: 220px;
+  bottom: 24px;
+  left: 194px;
+  background: #10242deb;
+  border: 1px solid #617a7c;
+  border-radius: 9px;
+  padding: 12px 15px;
+}
+.action-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.action-title small {
+  margin-left: auto;
+  color: #b4c5ca;
+  font-size: 10px;
+}
+.contextual-actions p {
+  font-size: 11px;
+  color: #c4d1d2;
+  margin: 7px 0;
+}
+.action-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.action-options button {
+  font: inherit;
+  font-size: 11px;
+  border: 1px solid #597076;
+  background: #233a44;
+  color: #d9e8e7;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.action-options button[aria-pressed='true'] {
+  border-color: #e8c586;
+  background: #3f4843;
+  color: #fff3db;
+}
+.action-options button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.action-options button small {
+  display: block;
+  font-size: 9px;
+  margin-top: 4px;
+}
+.game-actions {
+  right: 24px;
+  bottom: 25px;
+}
+.game-actions button {
+  border-radius: 22px;
+  padding: 8px 13px;
+  font-size: 11px;
+  background: #142d36dd;
+}
+.game-actions button > span {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #a7b9bb;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  margin-right: 5px;
+}
+.controls-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 16px;
+}
+.controls-shell .info-panel {
+  pointer-events: auto;
+  width: min(390px, 95vw);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 22px;
+  background: #10262ff5;
+  border: 1px solid #637d82;
+  box-shadow: 0 15px 45px #0006;
+  border-radius: 12px;
+}
+.controls-shell .info-panel h2 {
+  font-size: 23px;
+  margin: 10px 0 16px;
+}
+.controls-shell .control-list {
+  grid-template-columns: 110px 1fr;
+  font-size: 11px;
+  gap: 11px;
+}
+.controls-shell .info-panel .muted {
+  font-size: 10px;
+}
+.controls-shell .info-panel button {
+  padding: 9px 14px;
+  font-size: 12px;
+}
+.controls-shell details {
+  font-size: 11px;
+  margin: 15px 0;
+}
+.city-map.atlas {
+  inset: 12px;
+  transform: none;
+  width: auto;
+  height: calc(100dvh - 24px);
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  background: #0e222bf8;
+  box-shadow: 0 15px 70px #0009;
+  border: 1px solid #44626d;
+  z-index: 35;
+}
+.atlas > header {
+  padding: 16px 22px;
+  border-bottom: 1px solid #36535e;
+  min-height: 75px;
+}
+.atlas > header h2 {
+  font-size: 22px;
+  margin: 4px 0 0;
+  letter-spacing: -0.6px;
+}
+.atlas > header small {
+  color: #8babb6;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.atlas > header button {
+  font-size: 11px;
+}
+.atlas .atlas-body {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 0;
+  flex: 1;
+}
+.atlas-sidebar {
+  border-right: 1px solid #36535e;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px;
+  gap: 13px;
+  background: #112832;
+}
+.atlas-objective {
+  padding: 12px;
+  background: #243b40;
+  border: 1px solid #6a705a;
+  border-radius: 8px;
+}
+.atlas-objective h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.atlas-objective p {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #c1d2d4;
+}
+.atlas-objective span {
+  display: block;
+  font-size: 10px;
+  color: #dfc995;
+  margin: 7px 0;
+}
+.atlas-objective button {
+  font-size: 11px;
+  padding: 6px 10px;
+}
+.atlas .destination-picker {
+  display: block;
+  margin: 0;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #a9c3cc;
+}
+.destination-picker input {
+  display: block;
+  width: 100%;
+  background: #0e2029;
+  border: 1px solid #42616c;
+  border-radius: 5px;
+  margin-top: 7px;
+  padding: 9px;
+  color: #e0ecec;
+  font-size: 12px;
+}
+.atlas-places {
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.atlas .atlas-places button {
+  display: block;
+  text-align: left;
+  font-size: 12px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #dae8e8;
+}
+.atlas .atlas-places button:hover {
+  background: #203d48;
+  border-color: #59717a;
+}
+.atlas-places button small {
+  display: block;
+  color: #89a9b4;
+  font-size: 9px;
+  margin-top: 4px;
+}
+.atlas-selection {
+  padding-top: 10px;
+  border-top: 1px solid #35535f;
+}
+.atlas-selection strong {
+  font-size: 11px;
+  color: #e5c997;
+}
+.atlas-selection p {
+  font-size: 10px;
+  color: #a4bfc7;
+  line-height: 1.5;
+  margin: 5px 0;
+}
+.atlas .atlas-selection button {
+  font-size: 10px;
+  padding: 6px 10px;
+}
+.atlas-sidebar footer {
+  display: flex;
+  gap: 6px;
+}
+.atlas .atlas-sidebar footer button {
+  font-size: 10px;
+  padding: 8px;
+}
+.atlas-canvas {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: radial-gradient(ellipse at 60% 50%, #1c3c46, #102630);
+}
+.atlas .map-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #36535e;
+}
+.atlas .map-controls button {
+  font-size: 10px;
+  padding: 7px 11px;
+  background: #1c3842;
+  border-color: #476570;
+}
+.atlas .map-controls span {
+  font-size: 10px;
+  color: #9cb9c3;
+  margin-left: auto;
+}
+.atlas .map-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.atlas .map-viewport svg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  display: block;
+  touch-action: none;
+  outline-offset: -4px;
+}
+.atlas .map-legend {
+  padding: 9px 15px;
+  font-size: 10px;
+  color: #bacfd5;
+  gap: 16px;
+  border-top: 1px solid #36535e;
+}
+.atlas .map-feedback {
+  padding: 0 15px 10px;
+  font-size: 10px;
+  color: #8cabb5;
+  line-height: 1.5;
+  margin: 0;
+}
+.atlas button:focus-visible,
+.action-options button:focus-visible,
+.drive-objective button:focus-visible {
+  outline: 2px solid #f1d6a4;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .city-map.atlas {
+    inset: 5px;
+    height: calc(100dvh - 10px);
+  }
+  .atlas .atlas-body {
+    grid-template-columns: 180px 1fr;
+  }
+  .atlas-sidebar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .atlas > header {
+    padding: 12px;
+  }
+  .atlas > header h2 {
+    font-size: 17px;
+  }
+  .atlas .map-controls {
+    flex-wrap: wrap;
+    padding: 8px;
+  }
+  .atlas .map-controls button {
+    padding: 5px 7px;
+  }
+  .atlas .map-feedback {
+    font-size: 9px;
+  }
+  .drive-objective {
+    width: 210px;
+    top: 15px;
+    right: 15px;
+  }
+  .contextual-actions.interaction-prompt {
+    max-width: calc(100vw - 190px);
+    left: 180px;
+  }
+  .action-title {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 520px) {
+  .atlas > header {
+    min-height: 52px;
+    padding: 8px 15px;
+  }
+  .atlas > header h2 {
+    font-size: 17px;
+  }
+  .atlas-objective p {
+    display: none;
+  }
+  .atlas-objective {
+    padding: 8px;
+  }
+  .atlas-sidebar {
+    gap: 7px;
+    padding: 9px;
+  }
+  .atlas-selection p {
+    margin: 3px 0;
+  }
+  .atlas .atlas-body {
+    grid-template-columns: 210px 1fr;
+  }
+  .contextual-actions.interaction-prompt {
+    left: 145px;
+    bottom: 15px;
+    max-width: calc(100vw - 290px);
+  }
+  .drive-objective {
+    width: 230px;
+    top: 12px;
+    right: 12px;
+    padding: 9px 12px;
+  }
+  .drive-objective p {
+    font-size: 10px;
+  }
+}
+.controls-shell .controls-close {
+  float: right;
+  padding: 5px 9px;
+  font-size: 10px;
+  background: #25434d;
+  border: 1px solid #63808a;
+  color: #e4efef;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.controls-shell .controls-close {
+  width: auto;
+  display: inline-block;
+  margin: 0 0 7px 12px;
+}
+.controls-shell .info-panel > button:not(.controls-close) {
+  background: #263f45;
+  border: 1px solid #789089;
+  color: #f1e3c9;
+}
+
+/* One CSS-only reticle; no Babylon allocation or competing input surface. */
+.interaction-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #f0eee6cc;
+  box-shadow: 0 0 0 1px #12202766;
+  pointer-events: none;
+  z-index: 4;
+}
+.interaction-reticle[data-active='true'] {
+  width: 8px;
+  height: 8px;
+  background: #a9dfcc;
+  box-shadow:
+    0 0 0 3px #a9dfcc30,
+    0 0 0 1px #172c29;
+}
+.contextual-actions[data-mode='vehicle'] {
+  border-color: #91b8c1;
+}
+
+.action-title .action-primary {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 5px 0;
+  color: #edf4f1;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.action-title .action-primary:disabled {
+  color: #bec7c5;
+  cursor: not-allowed;
+}
+.action-title .action-primary:focus-visible {
+  outline: 2px solid #f1d6a4;
+  outline-offset: 4px;
+}
+.action-options:empty {
+  display: none;
+}
+
+/* Progression HUD & Interactive Coding Terminal IDE */
+.progression-hud {
+  position: absolute;
+  top: 76px;
+  left: 24px;
+  z-index: 6;
+  width: 230px;
+  padding: 10px 13px;
+  background: linear-gradient(110deg, #10242de8, #10242db3);
+  border: 1px solid #4d6e78;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #0004;
+  pointer-events: none;
+}
+.progression-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.progression-level {
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: #62baff;
+}
+.progression-rank {
+  color: #e5c997;
+  font-size: 11px;
+}
+.progression-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: #1b3642;
+  overflow: hidden;
+  margin: 7px 0 6px;
+}
+.progression-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #35a8ff, #6fe6b5);
+  transition: width 240ms ease;
+}
+.progression-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: #b7cad0;
+}
+
+.progression-toast {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 18px;
+  background: #102935f2;
+  border: 1px solid #6fe6b5;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px #0006;
+  pointer-events: none;
+}
+.progression-toast strong {
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  color: #8ceec3;
+}
+.progression-toast span {
+  font-size: 11px;
+  color: #dcebf0;
+}
+
+.terminal-modal {
+  width: min(720px, 94vw);
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  padding: 22px 24px;
+  background: #0d1f28fa;
+  border: 1px solid #568598;
+  border-radius: 12px;
+  box-shadow: 0 22px 60px #0009;
+  color: #edf5f7;
+}
+.terminal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.terminal-header h2 {
+  margin: 4px 0 0;
+  font-size: 21px;
+}
+.terminal-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.terminal-badge,
+.terminal-xp {
+  font-size: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #4f7280;
+  background: #16303c;
+  color: #cbe2ea;
+}
+.terminal-badge[data-tier='Intermediate'] {
+  border-color: #d9b46c;
+  color: #f4d89b;
+}
+.terminal-badge[data-tier='Systems'] {
+  border-color: #8f88f2;
+  color: #d3d0ff;
+}
+.terminal-xp {
+  border-color: #4cc994;
+  color: #8ceec3;
+  font-weight: 600;
+}
+.terminal-close,
+.terminal-toolbar-actions button {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #56737d;
+  background: #1a3542;
+  color: #e0eef2;
+  font-size: 11px;
+  cursor: pointer;
+}
+.terminal-prompt {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cce0e6;
+  margin: 8px 0 12px;
+}
+.terminal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #9dc0cc;
+}
+.terminal-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+.terminal-hint {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-left: 2px solid #e2bd7c;
+  background: #152b36;
+  font-size: 12px;
+  color: #ead7b0;
+  border-radius: 0 6px 6px 0;
+}
+.terminal-editor {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #446877;
+  background: #08151c;
+  color: #e5f4f8;
+  resize: vertical;
+  tab-size: 2;
+}
+.terminal-editor:focus {
+  outline: 2px solid #5bc2ff;
+  outline-offset: 2px;
+}
+.terminal-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.terminal-run {
+  padding: 9px 16px;
+  border-radius: 7px;
+  border: 1px solid #55b9ff;
+  background: linear-gradient(120deg, #1b7fd4, #229fe8);
+  color: #fff;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+.terminal-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f39b9b;
+}
+.terminal-summary[data-passed='true'] {
+  color: #8ceec3;
+}
+.terminal-results {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.terminal-results li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #132934;
+  border: 1px solid #355664;
+  font-size: 12px;
+}
+.terminal-results li[data-passed='true'] strong {
+  color: #7eeab7;
+}
+.terminal-results li[data-passed='false'] strong {
+  color: #ff9c9c;
+}
+.terminal-results li small {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #f2c3c3;
+}
+
+@media (max-width: 720px) {
+  .progression-hud {
+    display: none;
+  }
+}
