@@ -28,7 +28,11 @@ export type BridgeCommand =
   | { type: 'player-identity' }
   | { type: 'terminal-close' }
   | { type: 'terminal-complete'; challengeId: string; code: string }
-  | { type: 'terminal-draft'; challengeId: string; code: string };
+  | { type: 'terminal-draft'; challengeId: string; code: string }
+  | { type: 'cycle-weather' }
+  | { type: 'cycle-time' }
+  | { type: 'toggle-headlights' }
+  | { type: 'cycle-radio' };
 
 type Listener<T> = (value: T) => void;
 

@@ -85,11 +85,15 @@ export function integratePowertrain(
   brake: boolean,
   dt: number,
   model: VehicleModel,
+  boost = false,
 ) {
   const s = VEHICLE_SPECS[model],
-    ratio = Math.min(1, Math.abs(speed) / s.maxSpeed);
+    topSpeed = boost ? s.maxSpeed * 1.24 : s.maxSpeed,
+    forceMul = boost ? 1.65 : 1,
+    ratio = Math.min(1, Math.abs(speed) / topSpeed);
   let acceleration =
-    ((throttle * s.driveForce) / s.mass) * (1 - 0.72 * ratio ** 1.3) -
+    ((throttle * s.driveForce * forceMul) / s.mass) *
+      (1 - 0.72 * ratio ** 1.3) -
     (Math.sign(speed) * s.drag * speed * speed) / s.mass;
   if (brake || throttle * speed < 0)
     acceleration -=
@@ -98,5 +102,5 @@ export function integratePowertrain(
     acceleration -= Math.sign(speed) * (0.22 + Math.abs(speed) * 0.025);
   let result = speed + acceleration * dt;
   if ((brake || !throttle) && result * speed < 0) result = 0;
-  return Math.max(-s.reverseSpeed, Math.min(s.maxSpeed, result));
+  return Math.max(-s.reverseSpeed, Math.min(topSpeed, result));
 }

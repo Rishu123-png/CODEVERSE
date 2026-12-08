@@ -48,7 +48,10 @@ import {
   setupPostProcessing,
 } from './runtime/worldSetup';
 import { clearWalkSegment } from './sidewalks';
-import { INITIAL_GAME_STATE, type GameState } from './state';
+import { INITIAL_GAME_STATE, RADIO_STATIONS, type GameState } from './state';
+import { dayPhaseLabel, daylightAt, formatClock, gameHour } from './dayCycle';
+import { WantedSystem } from './wantedSystem';
+import { WeatherSystem } from './weatherSystem';
 import { loadStreamedAsset } from './streamedAsset';
 import { selectRayTarget, type InteractionContext } from './targeting';
 import { createTerminalSystem } from './terminalSystem';
@@ -408,10 +411,20 @@ export async function createGame(
           position: car,
           radius: 4.4,
           priority: 2,
-          label: 'Enter ' + car.label,
+          label: car.label,
           disabled: life.entryUnavailable(playerRoot.position, car.id),
-          hint: 'Driver seat · E to enter',
-          perform: () => life.interact(playerRoot, car.id),
+          hint: car.hijack
+            ? 'Driver present · E to commandeer (adds Heat)'
+            : 'Driver seat · E to enter',
+          perform: () =>
+            life.interact(playerRoot, car.id, () => {
+              wanted.recordHijack();
+              audio.uiSuccess();
+              gameBridge.publishToast(
+                'Vehicle Commandeered',
+                'Patrol alert · 2-Star Heat triggered',
+              );
+            }),
         }));
     });
 
@@ -578,6 +591,12 @@ export async function createGame(
     listeners.push(() => post.dispose());
 
     const vitals = new PlayerVitals();
+    const wanted = new WantedSystem();
+    const weather = new WeatherSystem();
+    let timeOffsetHours = 0;
+    let headlights = true;
+    let radioIdx = 0;
+    let impactFlash = 0;
     let playerIdentity = readPlayerIdentity();
     let plantingTick = 1;
     let state: GameState = { ...INITIAL_GAME_STATE };
@@ -587,6 +606,19 @@ export async function createGame(
     let impactCooldown = 0;
     let lastDistrict: DistrictName | null = null;
     let locomotion = { vx: 0, vz: 0 };
+
+    const computeGear = (speedMps: number, driving: boolean): string => {
+      if (!driving) return 'N';
+      if (speedMps < -0.5) return 'R';
+      const kmh = Math.abs(speedMps) * 3.6;
+      if (kmh < 2) return 'N';
+      if (kmh < 32) return '1';
+      if (kmh < 68) return '2';
+      if (kmh < 108) return '3';
+      if (kmh < 152) return '4';
+      if (kmh < 195) return '5';
+      return '6';
+    };
 
     const publish = () => {
       visibility.clear();
@@ -645,6 +677,8 @@ export async function createGame(
       seating.reset();
       life.reset(playerRoot);
       vitals.reset();
+      wanted.reset();
+      impactFlash = 0;
       playerRoot.position.set(SPAWN.x, 0, SPAWN.z);
       playerRoot.rotation.y = Math.PI;
       locomotion = { vx: 0, vz: 0 };
@@ -794,6 +828,41 @@ export async function createGame(
           case 'terminal-draft':
             progression.saveDraft(cmd.challengeId, cmd.code);
             break;
+          case 'cycle-weather': {
+            const next = weather.cycle();
+            gameBridge.publishToast(
+              'Leonida Weather',
+              weather.snapshot().label,
+            );
+            void next;
+            publish();
+            break;
+          }
+          case 'cycle-time': {
+            timeOffsetHours = (timeOffsetHours + 3) % 24;
+            const hr = gameHour(life.clock, timeOffsetHours);
+            gameBridge.publishToast(
+              `Time · ${formatClock(hr)}`,
+              dayPhaseLabel(hr),
+            );
+            publish();
+            break;
+          }
+          case 'toggle-headlights':
+            headlights = !headlights;
+            publish();
+            break;
+          case 'cycle-radio': {
+            radioIdx = (radioIdx + 1) % RADIO_STATIONS.length;
+            const st = RADIO_STATIONS[radioIdx];
+            audio.setRadio(st.id);
+            gameBridge.publishToast(
+              'Vice FM Radio',
+              `${st.label} · ${st.freq}`,
+            );
+            publish();
+            break;
+          }
           case 'terminal-complete': {
             const challenge = CODING_CHALLENGES.find(
               (c) => c.id === cmd.challengeId,
@@ -905,6 +974,10 @@ export async function createGame(
           'escape',
           'r',
           'v',
+          'j',
+          't',
+          'l',
+          'n',
         ].includes(key)
       ) {
         event.preventDefault();
@@ -912,6 +985,18 @@ export async function createGame(
       if (!event.repeat) {
         if (key === 'r') reset();
         if (key === 'v' && life.driving && !state.paused) drivingCamera.cycle();
+        if (key === 'j' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({ type: 'cycle-weather' });
+        }
+        if (key === 't' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({ type: 'cycle-time' });
+        }
+        if (key === 'l' && life.driving && !state.paused) {
+          gameBridge.sendCommand({ type: 'toggle-headlights' });
+        }
+        if (key === 'n' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({ type: 'cycle-radio' });
+        }
         if (key === 'escape') {
           if (state.interacting) {
             life.endConversation();
@@ -993,18 +1078,43 @@ export async function createGame(
         }
       }
 
-      lightElapsed += dt;
-      if (!characters.studioOpen && lightElapsed > 0.5) {
-        lightElapsed = 0;
-        atmosphere.updateDaylight(life.clock);
-      }
-
       const simulating =
         !characters.studioOpen &&
         !overlayOpen &&
         !state.paused &&
         !state.interacting &&
         opening === 'playing';
+
+      const currentHour = gameHour(life.clock, timeOffsetHours);
+      const weatherState = weather.snapshot();
+      const dayInfo = daylightAt(currentHour);
+      const neonGlow = Math.max(
+        0,
+        Math.min(1, dayInfo.night * 1.15 + weatherState.rainIntensity * 0.25),
+      );
+
+      if (simulating) {
+        const wEvent = weather.step(dt);
+        if (wEvent.thunder) audio.thunder();
+      }
+
+      lightElapsed += dt;
+      if (!characters.studioOpen && lightElapsed > 0.12) {
+        lightElapsed = 0;
+        atmosphere.updateDaylight(
+          currentHour,
+          weatherState,
+          characters.studioOpen,
+        );
+      }
+      post.updateAtmosphereEffects(
+        playerRoot.position,
+        weatherState.rainIntensity,
+        neonGlow,
+        !simulating,
+      );
+      audio.updateWeather(simulating ? weatherState.rainIntensity : 0);
+
       if (simulating) streaming.update(playerRoot.position);
 
       plantingTick += dt;
@@ -1030,12 +1140,42 @@ export async function createGame(
           opening === 'exit' ||
           (overlayOpen && opening === 'playing') ||
           state.health <= 0,
+        {
+          roadGrip: weatherState.roadGrip,
+          headlights,
+          nightFactor: dayInfo.night,
+          wantedStars: wanted.stars,
+          hour: currentHour,
+        },
       );
       if (simulating) roadSignals.update(dt, life.clock, playerRoot.position);
 
       if (!state.paused && !state.interacting && !overlayOpen) {
         vitals.step(dt, life.impactSpeed);
+        if (life.impactSpeed > 4.5) {
+          impactFlash = Math.min(1, life.impactSpeed / 16);
+        }
+        wanted.recordVehicleImpact(life.impactSpeed);
+        const policeDist = life.nearestPoliceDistance(playerRoot.position);
+        const wantedOutcome = wanted.step(dt, {
+          nearestPoliceDist: policeDist,
+          playerSpeedMps: life.driving ? Math.abs(life.vehicle.speed) : 0,
+          driving: life.driving,
+          health: vitals.health,
+        });
+        if (wantedOutcome.escaped) {
+          audio.uiSuccess();
+          gameBridge.publishToast(
+            'Heat Cleared',
+            'Evaded City Police pursuit',
+            50,
+          );
+        }
+        audio.updateSiren(worldActive && wanted.stars > 0, policeDist, phase);
+      } else {
+        audio.updateSiren(false, Infinity, phase);
       }
+      impactFlash = Math.max(0, impactFlash - dt * 2.2);
       state.health = vitals.health;
 
       impactCooldown = Math.max(0, impactCooldown - dt);
@@ -1048,6 +1188,8 @@ export async function createGame(
         life.driving ? life.vehicle.speed : 0,
         keys.has('w') || keys.has('arrowup'),
         keys.has(' '),
+        life.driving && !!life.vehicle.boosting,
+        life.driving && !!life.vehicle.drifting,
       );
 
       let inputX = 0;
@@ -1260,6 +1402,18 @@ export async function createGame(
           : (life.availableVehicles(playerRoot.position)[0] ?? null),
         heading: life.driving ? life.vehicle.yaw : playerRoot.rotation.y,
         district: currentDistrict,
+        wanted: wanted.snapshot(),
+        weather: weatherState,
+        hour: currentHour,
+        timeLabel: formatClock(currentHour),
+        dayPhase: dayPhaseLabel(currentHour),
+        nitro: life.driving ? Math.round(life.vehicle.nitro ?? 100) : 100,
+        boosting: life.driving && !!life.vehicle.boosting,
+        drifting: life.driving && !!life.vehicle.drifting,
+        headlights,
+        radioStation: RADIO_STATIONS[radioIdx].id,
+        gear: computeGear(life.driving ? life.vehicle.speed : 0, life.driving),
+        impactFlash,
       };
       markers.ring.scaling.setAll(1 + Math.sin(phase * 2) * 0.04);
 

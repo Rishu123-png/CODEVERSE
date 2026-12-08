@@ -40,7 +40,13 @@ export class CameraController {
     dt: number;
     playerPos: B.Vector3;
     isDriving: boolean;
-    vehicle: { x: number; z: number; yaw: number; speed: number };
+    vehicle: {
+      x: number;
+      z: number;
+      yaw: number;
+      speed: number;
+      boosting?: boolean;
+    };
     vehicleModel: VehicleModel;
     vehicleGround: number;
     collectDynamicVolumes: (out: CanopyVolume[]) => void;
@@ -135,7 +141,15 @@ export class CameraController {
       isDriving && this.driving.mode !== 2 && opening === 'playing'
         ? Math.min(1, Math.abs(vehicle.speed) / 36)
         : 0;
-    const goalFov = BASE_FOV + (MAX_DRIVE_FOV - BASE_FOV) * speedRatio;
+    const nitroBoost =
+      isDriving &&
+      vehicle.boosting &&
+      this.driving.mode !== 2 &&
+      opening === 'playing'
+        ? 0.085
+        : 0;
+    const goalFov =
+      BASE_FOV + (MAX_DRIVE_FOV - BASE_FOV) * speedRatio + nitroBoost;
     this.fov += (goalFov - this.fov) * (1 - Math.exp(-dt * 6));
     this.camera.fov = this.fov;
 

@@ -27,9 +27,11 @@ import {
 } from '../graphics/GraphicsViewport';
 import {
   INITIAL_GAME_STATE,
+  RADIO_STATIONS,
   canShowInteraction,
   type GameState,
 } from '../game/state';
+import './viceHud.css';
 export function App() {
   const [status, setStatus] = useState<GraphicsStatus>({ phase: 'loading' });
   const [destination, setDestination] = useState<Position2 | null>(null);
@@ -184,7 +186,11 @@ export function App() {
       if (k === 'escape' && !mapOpen && !helpOpen) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        setOpening('menu');
+        if (gameBridge.getState().interacting) {
+          gameBridge.sendCommand({ type: 'dismiss' });
+        } else {
+          setOpening('menu');
+        }
         return;
       }
       if (k === 'm' || k === 'h' || (k === 'escape' && (mapOpen || helpOpen))) {
@@ -276,6 +282,8 @@ export function App() {
     [guidanceTarget, game.x, game.z],
   );
   const activeAction = game.actions.find((a) => a.id === game.selectedAction);
+  const currentStation =
+    RADIO_STATIONS.find((s) => s.id === game.radioStation) ?? RADIO_STATIONS[0];
   const startDrive = () => {
     setDestination(null);
     gameBridge.sendCommand({ type: 'objective-start' });
@@ -471,6 +479,144 @@ export function App() {
       )}
       {status.phase === 'ready' && opening === 'playing' && !homeOpen && (
         <>
+          <div
+            className="vice-vignette"
+            data-pursuit={
+              game.wanted.stars > 0 && !game.wanted.evading && !game.paused
+            }
+            style={{
+              boxShadow:
+                game.impactFlash > 0.02
+                  ? `inset 0 0 110px rgba(255, 42, 68, ${(game.impactFlash * 0.55).toFixed(2)})`
+                  : undefined,
+            }}
+            aria-hidden="true"
+          />
+          {!mapOpen && !helpOpen && !game.paused && game.health > 0 && (
+            <aside
+              className="vice-status-cluster"
+              aria-label="Leonida world status"
+            >
+              <div className="vice-env-bar">
+                <button
+                  type="button"
+                  className="vice-pill-btn"
+                  title="Advance time (+3h) [T]"
+                  onClick={() => gameBridge.sendCommand({ type: 'cycle-time' })}
+                >
+                  <span>{game.timeLabel}</span>
+                  <small>{game.dayPhase}</small>
+                </button>
+                <button
+                  type="button"
+                  className="vice-pill-btn"
+                  title="Cycle weather [J]"
+                  onClick={() =>
+                    gameBridge.sendCommand({ type: 'cycle-weather' })
+                  }
+                >
+                  <span>{game.weather.label}</span>
+                </button>
+                <button
+                  type="button"
+                  className="vice-pill-btn"
+                  title="Tune Vice FM [N]"
+                  onClick={() =>
+                    gameBridge.sendCommand({ type: 'cycle-radio' })
+                  }
+                >
+                  <span>
+                    {currentStation.id === 'off'
+                      ? 'FM Off'
+                      : currentStation.label}
+                  </span>
+                </button>
+              </div>
+              {game.wanted.stars > 0 && (
+                <div
+                  className="vice-wanted-card"
+                  data-evading={game.wanted.evading}
+                  role="status"
+                  aria-label={`Wanted level ${game.wanted.stars} stars`}
+                >
+                  <div className="vice-stars">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className="vice-star"
+                        data-lit={n <= game.wanted.stars}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                  <span className="vice-wanted-meta">
+                    {game.wanted.evading
+                      ? `Evading · ${game.wanted.cooldownSeconds}s`
+                      : (game.wanted.evidence[0] ?? 'Patrol Pursuit')}
+                  </span>
+                </div>
+              )}
+            </aside>
+          )}
+          {!mapOpen &&
+            !helpOpen &&
+            !game.paused &&
+            !game.interacting &&
+            game.health > 0 &&
+            game.driving && (
+              <aside
+                className="vice-vehicle-hud"
+                aria-label="Vehicle telemetry"
+              >
+                <div className="vice-speed-row">
+                  <div>
+                    <span className="vice-speed-num">
+                      {Math.round(game.speed * 3.6)}
+                    </span>
+                    <span className="vice-speed-unit">KM/H</span>
+                  </div>
+                  <span className="vice-gear-badge">{game.gear}</span>
+                </div>
+                <div className="vice-nitro-wrap">
+                  <div className="vice-nitro-label">
+                    <span>
+                      {game.boosting
+                        ? 'NITRO ACTIVE'
+                        : game.drifting
+                          ? 'DRIFT'
+                          : 'NITRO [SHIFT]'}
+                    </span>
+                    <span>{game.nitro}%</span>
+                  </div>
+                  <div className="vice-nitro-bar">
+                    <span style={{ width: `${game.nitro}%` }} />
+                  </div>
+                </div>
+                <div className="vice-car-controls">
+                  <button
+                    type="button"
+                    data-active={game.headlights}
+                    onClick={() =>
+                      gameBridge.sendCommand({ type: 'toggle-headlights' })
+                    }
+                  >
+                    Lights [L]
+                  </button>
+                  <button
+                    type="button"
+                    data-active={currentStation.id !== 'off'}
+                    onClick={() =>
+                      gameBridge.sendCommand({ type: 'cycle-radio' })
+                    }
+                  >
+                    {currentStation.id === 'off'
+                      ? 'Radio [N]'
+                      : currentStation.freq}
+                  </button>
+                </div>
+              </aside>
+            )}
           {!mapOpen && !helpOpen && (
             <MiniMap
               x={game.x}
@@ -690,7 +836,11 @@ export function App() {
                     in a clear space to exit a vehicle.
                   </dd>
                   <dt>Accelerate / reverse / brake</dt>
-                  <dd>W / S / Space</dd>
+                  <dd>W / S / Space (Space + steer to drift)</dd>
+                  <dt>Nitro boost / Lights / Radio</dt>
+                  <dd>Shift / L / N while driving</dd>
+                  <dt>Time of day / Weather</dt>
+                  <dd>T / J</dd>
                   <dt>Driving camera</dt>
                   <dd>V · chase / close chase / cockpit</dd>
                   <dt>City map / controls</dt>

@@ -5,7 +5,8 @@ import { retireRemovedMeshReferences } from '../../graphics/meshReferences';
 import * as B from '../babylon';
 import type { CanopyVolume } from '../cameraClearance';
 import { CITY_TREES, WORLD_PARCELS } from '../cityLayout';
-import { daylightAt } from '../dayCycle';
+import { viceAtmosphereAt } from '../dayCycle';
+import type { WeatherState } from '../weatherSystem';
 import { ACCENT_TREES, STREET_TREES } from '../districtLayout';
 import { CITY_ARRIVAL } from '../driveObjective';
 
@@ -25,7 +26,11 @@ export interface WorldAtmosphere {
   shadowDirection: B.Vector3;
   shadowRight: B.Vector3;
   shadowUp: B.Vector3;
-  updateDaylight: (clock: number) => void;
+  updateDaylight: (
+    hour: number,
+    weather: WeatherState,
+    studioOpen: boolean,
+  ) => void;
 }
 
 export async function setupAtmosphere(
@@ -148,19 +153,71 @@ export async function setupAtmosphere(
   skyBox.infiniteDistance = true;
   skyBox.applyFog = false;
 
-  const updateDaylight = (clock: number) => {
-    const d = daylightAt((10 + clock / 600) % 24);
-    sun.intensity = d.sun;
-    sky.intensity = d.ambient;
-    scene.environmentIntensity = 0.08 + d.daylight * 0.72;
-    sun.diffuse.set(1, 0.94 - d.warmth * 0.21, 0.85 - d.warmth * 0.3);
-    skyMaterial.alpha = 1;
-    skyMaterial.reflectionTexture!.level = 0.12 + d.daylight * 0.88;
-    scene.fogColor.set(
-      0.1 + d.daylight * 0.47,
-      0.15 + d.daylight * 0.53,
-      0.22 + d.daylight * 0.54,
+  let lastWetness = -1;
+  const roadMaterials: Array<{
+    mat: B.PBRMaterial;
+    baseRoughness: number;
+    baseEnv: number;
+  }> = [];
+  let roadScanDone = false;
+
+  const updateDaylight = (
+    hour: number,
+    weather: WeatherState,
+    studioOpen: boolean,
+  ) => {
+    const atmo = viceAtmosphereAt(hour, weather.rainIntensity);
+    const flash = weather.lightningFlash;
+    sun.intensity = atmo.sunIntensity + flash * 1.4;
+    sky.intensity = atmo.ambientIntensity + flash * 0.45;
+    sky.groundColor.set(
+      atmo.skyGroundColor[0],
+      atmo.skyGroundColor[1],
+      atmo.skyGroundColor[2],
     );
+    scene.environmentIntensity = atmo.environmentIntensity + flash * 0.35;
+    sun.diffuse.set(atmo.sunColor[0], atmo.sunColor[1], atmo.sunColor[2]);
+    skyMaterial.alpha = 1;
+    skyMaterial.reflectionTexture!.level = atmo.skyReflectionLevel;
+    scene.fogDensity = weather.fogDensity;
+    scene.fogColor.set(
+      Math.min(1, atmo.fogColor[0] + flash * 0.3),
+      Math.min(1, atmo.fogColor[1] + flash * 0.32),
+      Math.min(1, atmo.fogColor[2] + flash * 0.38),
+    );
+    scene.clearColor.set(
+      atmo.clearColor[0],
+      atmo.clearColor[1],
+      atmo.clearColor[2],
+      1,
+    );
+
+    if (!studioOpen) {
+      if (!roadScanDone && scene.materials.length > 0) {
+        for (const m of scene.materials) {
+          if (
+            m instanceof B.PBRMaterial &&
+            /road|carriageway|asphalt|wearing course|paving/i.test(m.name)
+          ) {
+            roadMaterials.push({
+              mat: m,
+              baseRoughness: m.roughness ?? 0.85,
+              baseEnv: m.environmentIntensity ?? 1,
+            });
+          }
+        }
+        roadScanDone = roadMaterials.length > 0;
+      }
+      if (Math.abs(weather.wetness - lastWetness) > 0.02) {
+        lastWetness = weather.wetness;
+        for (const entry of roadMaterials) {
+          entry.mat.roughness =
+            entry.baseRoughness * (1 - weather.wetness * 0.72);
+          entry.mat.environmentIntensity =
+            entry.baseEnv * (1 + weather.wetness * 0.85);
+        }
+      }
+    }
   };
 
   return {
@@ -599,8 +656,68 @@ export function setupPostProcessing(
 
   const fxaa = new B.FxaaPostProcess('final edge antialiasing', 1, camera);
 
+  const glow = new B.GlowLayer('vice neon bloom', scene, {
+    mainTextureFixedSize: 256,
+    blurKernelSize: 24,
+  });
+  glow.intensity = 0.28;
+
+  // Lightweight procedural rain streak emitter using an inline dynamic droplet texture.
+  const rainTex = new B.DynamicTexture(
+    'leonida rain streak',
+    { width: 8, height: 64 },
+    scene,
+    false,
+  );
+  const rCtx = rainTex.getContext();
+  const grad = rCtx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(180,225,255,0)');
+  grad.addColorStop(0.5, 'rgba(195,235,255,0.75)');
+  grad.addColorStop(1, 'rgba(220,245,255,0)');
+  rCtx.fillStyle = grad;
+  rCtx.fillRect(2, 0, 4, 64);
+  rainTex.update();
+
+  const rainEmitter = new B.TransformNode('leonida rain anchor', scene);
+  const rain = new B.ParticleSystem('leonida rain', 900, scene);
+  rain.particleTexture = rainTex;
+  rain.emitter = rainEmitter as unknown as AbstractMesh;
+  rain.minEmitBox = new B.Vector3(-22, 14, -22);
+  rain.maxEmitBox = new B.Vector3(22, 19, 22);
+  rain.color1 = new B.Color4(0.75, 0.88, 1, 0.45);
+  rain.color2 = new B.Color4(0.58, 0.78, 0.98, 0.25);
+  rain.colorDead = new B.Color4(0.5, 0.7, 0.95, 0);
+  rain.minSize = 0.14;
+  rain.maxSize = 0.26;
+  rain.minScaleY = 6;
+  rain.maxScaleY = 10;
+  rain.minLifeTime = 0.45;
+  rain.maxLifeTime = 0.7;
+  rain.emitRate = 0;
+  rain.direction1 = new B.Vector3(-1.5, -24, -1.5);
+  rain.direction2 = new B.Vector3(-0.5, -28, -0.5);
+  rain.minEmitPower = 1;
+  rain.maxEmitPower = 1.4;
+  rain.updateSpeed = 0.025;
+  rain.start();
+
   return {
+    updateAtmosphereEffects(
+      playerPos: B.Vector3,
+      rainIntensity: number,
+      neonGlow: number,
+      paused: boolean,
+    ) {
+      glow.intensity = 0.18 + neonGlow * 0.36;
+      rainEmitter.position.set(playerPos.x, playerPos.y, playerPos.z);
+      rain.emitRate = paused || rainIntensity <= 0.05 ? 0 : rainIntensity * 750;
+    },
     dispose() {
+      rain.stop();
+      rain.dispose();
+      rainTex.dispose();
+      rainEmitter.dispose();
+      glow.dispose();
       retire();
       fxaa.dispose();
       ao.dispose();

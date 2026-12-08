@@ -11,6 +11,9 @@ export interface CarState extends Position2 {
   model?: VehicleModel;
   speed: number;
   steering?: number;
+  nitro?: number;
+  boosting?: boolean;
+  drifting?: boolean;
   pace?: number;
   dwell?: number;
 }
@@ -19,6 +22,7 @@ export interface DrivingInput {
   /** Positive = driver right (D), with +Z-forward vehicle convention. */
   steer: number;
   brake: boolean;
+  boost?: boolean;
 }
 export function vehicleBlocked(
   x: number,
@@ -28,15 +32,28 @@ export function vehicleBlocked(
 ): boolean {
   return staticVehicleContact({ x, z, yaw, model });
 }
-/** Bounded, swept bicycle model. No physics/render ownership of the same transform. */
+/** Bounded, swept bicycle model with optional Nitro Boost, Handbrake Drift & Wet Grip. */
 export function stepCar(
   car: CarState,
   input: DrivingInput,
   dt: number,
   occupied: (x: number, z: number, yaw: number) => boolean = () => false,
   onImpact: (speed: number) => void = () => {},
+  roadGrip = 1,
 ): CarState {
   const next = { ...car };
+  let nitro = car.nitro ?? 100;
+  const canBoost =
+    !!input.boost && input.throttle > 0 && !input.brake && nitro > 2;
+  if (canBoost) nitro = Math.max(0, nitro - dt * 26);
+  else nitro = Math.min(100, nitro + dt * 9);
+  next.nitro = nitro;
+  next.boosting = canBoost;
+
+  const drifting =
+    input.brake && Math.abs(input.steer) > 0.25 && Math.abs(car.speed) > 6;
+  next.drifting = drifting;
+
   const steps = Math.max(
     1,
     Math.ceil(dt / Math.min(0.016, 0.16 / Math.max(1, Math.abs(car.speed)))),
@@ -48,17 +65,25 @@ export function stepCar(
     next.speed = integratePowertrain(
       next.speed,
       input.throttle,
-      input.brake,
+      drifting ? false : input.brake,
       h,
       model,
+      canBoost,
     );
+    if (drifting) {
+      next.speed *= Math.exp(-0.9 * h);
+    }
     const desired = vehicleSteering(model, next.speed, input.steer);
     next.steering =
       (next.steering ?? 0) +
       (desired - (next.steering ?? 0)) *
         (1 - Math.exp(-spec.steeringResponse * h));
-    const requested = (Math.tan(next.steering) * next.speed) / spec.wheelbase;
-    const gripRate = (spec.grip * 9.81) / Math.max(1, Math.abs(next.speed));
+    const driftFactor = drifting ? 1.38 : 1;
+    const requested =
+      ((Math.tan(next.steering) * next.speed) / spec.wheelbase) * driftFactor;
+    const gripRate =
+      (spec.grip * roadGrip * 9.81 * (drifting ? 1.15 : 1)) /
+      Math.max(1, Math.abs(next.speed));
     const yaw =
       next.yaw - Math.max(-gripRate, Math.min(gripRate, requested)) * h;
     const x = next.x + Math.sin(yaw) * next.speed * h,

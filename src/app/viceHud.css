@@ -1,0 +1,224 @@
+/* GTA 6 Leonida Edition HUD: Wanted Heat, Weather/Time Pill, Vehicle Telemetry, Vice FM */
+.vice-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 120ms ease;
+}
+.vice-vignette[data-pursuit='true'] {
+  animation: vice-siren-pulse 1.1s infinite alternate ease-in-out;
+}
+@keyframes vice-siren-pulse {
+  from {
+    box-shadow: inset 0 0 85px rgba(255, 36, 76, 0.24);
+  }
+  to {
+    box-shadow: inset 0 0 85px rgba(38, 134, 255, 0.24);
+  }
+}
+
+.vice-status-cluster {
+  position: absolute;
+  top: 24px;
+  right: 298px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.vice-env-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: linear-gradient(
+    120deg,
+    rgba(16, 26, 38, 0.88),
+    rgba(24, 18, 36, 0.82)
+  );
+  border: 1px solid rgba(255, 118, 198, 0.35);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+}
+
+.vice-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(114, 214, 255, 0.28);
+  background: rgba(18, 36, 48, 0.72);
+  color: #e6f4fb;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+}
+.vice-pill-btn:hover {
+  border-color: #ff7ac6;
+  background: rgba(54, 26, 58, 0.78);
+}
+.vice-pill-btn small {
+  color: #8fd9ff;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.vice-wanted-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: rgba(14, 16, 26, 0.9);
+  border: 1px solid rgba(255, 62, 95, 0.65);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+.vice-wanted-card[data-evading='true'] {
+  border-color: rgba(185, 220, 255, 0.55);
+  animation: vice-evade-blink 0.9s infinite alternate;
+}
+@keyframes vice-evade-blink {
+  from {
+    opacity: 0.96;
+  }
+  to {
+    opacity: 0.58;
+  }
+}
+.vice-stars {
+  display: flex;
+  gap: 4px;
+  font-size: 16px;
+  line-height: 1;
+}
+.vice-star {
+  color: rgba(255, 255, 255, 0.16);
+}
+.vice-star[data-lit='true'] {
+  color: #ff3c64;
+  text-shadow: 0 0 10px rgba(255, 60, 100, 0.8);
+}
+.vice-wanted-card[data-evading='true'] .vice-star[data-lit='true'] {
+  color: #9be2ff;
+  text-shadow: 0 0 10px rgba(105, 214, 255, 0.8);
+}
+.vice-wanted-meta {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #f3c4d4;
+}
+
+.vice-vehicle-hud {
+  position: absolute;
+  right: 24px;
+  bottom: 76px;
+  z-index: 8;
+  width: 248px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    rgba(13, 24, 34, 0.92),
+    rgba(29, 17, 38, 0.86)
+  );
+  border: 1px solid rgba(86, 216, 255, 0.42);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+}
+.vice-speed-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vice-speed-num {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+  color: #f4fbff;
+}
+.vice-speed-unit {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #84d8ff;
+  margin-left: 4px;
+}
+.vice-gear-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 118, 198, 0.55);
+  background: rgba(255, 118, 198, 0.14);
+  color: #ff9fda;
+  font-weight: 700;
+  font-size: 13px;
+}
+.vice-nitro-wrap {
+  margin-top: 9px;
+}
+.vice-nitro-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #b8d3df;
+  margin-bottom: 4px;
+}
+.vice-nitro-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.vice-nitro-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #00e5ff, #ff4fd8);
+  transition: width 90ms linear;
+}
+.vice-car-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 9px;
+}
+.vice-car-controls button {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(114, 214, 255, 0.28);
+  background: rgba(20, 40, 54, 0.85);
+  color: #daf2fc;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vice-car-controls button[data-active='true'] {
+  border-color: #00e5ff;
+  color: #8df5ff;
+}
+
+@media (max-width: 720px) {
+  .vice-status-cluster {
+    display: none;
+  }
+  .vice-vehicle-hud {
+    width: 200px;
+    bottom: 70px;
+    right: 12px;
+    padding: 9px 11px;
+  }
+}
