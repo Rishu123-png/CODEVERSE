@@ -3,7 +3,26 @@ import type { DriveProgress } from './driveObjective';
 import { SPAWN } from './movement';
 import { formatClock, dayPhaseLabel, INITIAL_GAME_HOUR } from './dayCycle';
 import type { WantedSnapshot } from './wantedSystem';
+import type {
+  QualityPreset,
+  ResolvedQualityTier,
+} from '../graphics/graphicsSettings';
 import type { WeatherState } from './weatherSystem';
+import type { ActiveRaceState, ProtagonistId } from './leonidaEvents';
+
+export type NeonThemeId = 'cyan' | 'coral' | 'violet' | 'gold' | 'emerald';
+
+export const NEON_THEMES: readonly {
+  id: NeonThemeId;
+  label: string;
+  hex: string;
+}[] = [
+  { id: 'cyan', label: 'Vice Cyan', hex: '#00e5ff' },
+  { id: 'coral', label: 'Sunset Coral', hex: '#ff4f9a' },
+  { id: 'violet', label: 'Midnight Violet', hex: '#a955ff' },
+  { id: 'gold', label: 'Leonida Gold', hex: '#ffbe3b' },
+  { id: 'emerald', label: 'Key Lime', hex: '#3cf2a6' },
+];
 
 export type RadioStationId =
   'off' | 'vice-wave' | 'leonida-nights' | 'code-lofi';
@@ -55,6 +74,17 @@ export interface GameState {
   radioStation: RadioStationId;
   gear: string;
   impactFlash: number;
+  fps: number;
+  qualityPreset: QualityPreset;
+  qualityTier: ResolvedQualityTier;
+  neonTheme: NeonThemeId;
+  vehicleHealth: number;
+  cash: number;
+  protagonistId: ProtagonistId;
+  protagonistName: string;
+  activeRace: ActiveRaceState | null;
+  stuntsCompleted: number;
+  racesWon: number;
 }
 
 export const INITIAL_GAME_STATE: GameState = {
@@ -109,6 +139,17 @@ export const INITIAL_GAME_STATE: GameState = {
   radioStation: 'off',
   gear: 'N',
   impactFlash: 0,
+  fps: 60,
+  qualityPreset: 'auto',
+  qualityTier: 'balanced',
+  neonTheme: 'cyan',
+  vehicleHealth: 100,
+  cash: 500,
+  protagonistId: 'alex',
+  protagonistName: 'Alex',
+  activeRace: null,
+  stuntsCompleted: 0,
+  racesWon: 0,
 };
 
 /** Context prompt must not persist through driving merely because the seated player is near its car. */

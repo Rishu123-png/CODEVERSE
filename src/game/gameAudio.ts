@@ -322,6 +322,10 @@ export function createGameAudio() {
       const intensity = Math.min(1, Math.max(0.15, speed / 18));
       tone(110, 0.06 * intensity, 0.16, 36, 'sawtooth');
     },
+    horn: () => {
+      tone(392, 0.028, 0.18, 388, 'sawtooth', 0);
+      tone(493.88, 0.024, 0.18, 490, 'sawtooth', 0);
+    },
     setRadio(station: RadioStationId) {
       radioStation = station;
       radioStep = 0;

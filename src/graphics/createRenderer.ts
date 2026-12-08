@@ -54,7 +54,10 @@ export async function createRenderer(
         if (!(await WebGPUEngine.IsSupportedAsync))
           throw new Error('WebGPU is unavailable');
         checkAborted(signal);
-        const gpuEngine = new WebGPUEngine(canvas, { antialias: true });
+        const gpuEngine = new WebGPUEngine(canvas, {
+          antialias: true,
+          powerPreference: 'high-performance',
+        });
         engine = gpuEngine;
         await gpuEngine.initAsync();
       } else {
@@ -62,6 +65,7 @@ export async function createRenderer(
         const context = canvas.getContext('webgl2', {
           antialias: true,
           alpha: false,
+          powerPreference: 'high-performance',
         });
         if (!context) throw new Error('WebGL2 is unavailable or disabled');
         const glEngine = new Engine(context, true, {

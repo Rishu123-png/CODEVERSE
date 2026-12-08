@@ -3,6 +3,7 @@ import * as B from '../babylon';
 
 export class ShadowController {
   private tick = 1;
+  private lastBuildPos = new B.Vector3(Infinity, Infinity, Infinity);
   private readonly seen = new Set<AbstractMesh>();
   private readonly renderList: AbstractMesh[] = [];
   private readonly scaledRight = new B.Vector3();
@@ -26,7 +27,7 @@ export class ShadowController {
     const sphere = m.getBoundingInfo().boundingSphere;
     if (
       B.Vector3.Distance(sphere.centerWorld, playerPos) - sphere.radiusWorld <
-      65
+      60
     ) {
       this.renderList.push(m);
     }
@@ -38,11 +39,21 @@ export class ShadowController {
     playerPos: B.Vector3,
     playerMeshes: AbstractMesh[],
     lifeCasters: () => AbstractMesh[],
+    shadowsEnabled = true,
   ) {
+    const map = this.shadow.getShadowMap();
+    if (!shadowsEnabled) {
+      if (map && map.renderList && map.renderList.length > 0) {
+        map.renderList = [];
+      }
+      return;
+    }
+
     this.tick += dt;
-    if (!studioOpen && this.tick > 0.35) {
+    const moved = B.Vector3.Distance(this.lastBuildPos, playerPos);
+    if (!studioOpen && (this.tick > 0.65 || moved > 8)) {
       this.tick = 0;
-      const map = this.shadow.getShadowMap();
+      this.lastBuildPos.copyFrom(playerPos);
       if (map) {
         this.seen.clear();
         this.renderList.length = 0;

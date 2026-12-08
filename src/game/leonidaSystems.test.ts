@@ -7,6 +7,11 @@ import {
   viceAtmosphereAt,
 } from './dayCycle';
 import { stepCar, type CarState } from './citySimulation';
+import { LeonidaWorldManager, STUNT_RAMPS } from './leonidaEvents';
+import {
+  qualitySetting,
+  resolveQualityProfile,
+} from '../graphics/graphicsSettings';
 import { WantedSystem } from './wantedSystem';
 import { WeatherSystem } from './weatherSystem';
 
@@ -126,5 +131,33 @@ describe('Vehicle Nitro Boost & Handbrake Drift', () => {
     expect(boosted.speed).toBeGreaterThan(normal.speed);
     expect(boosted.nitro).toBeLessThan(100);
     expect(boosted.boosting).toBe(true);
+  });
+});
+
+describe('Leonida economy, races, stunts, protagonist swap & quality profiles', () => {
+  it('resolves graphics quality presets safely with fallback to auto', () => {
+    expect(qualitySetting('bad-value')).toBe('auto');
+    expect(qualitySetting('performance')).toBe('performance');
+    expect(resolveQualityProfile('performance').ssao).toBe('off');
+    expect(resolveQualityProfile('high').glow).toBe(true);
+  });
+
+  it('swaps protagonists, triggers stunt ramps, and completes street time trials', () => {
+    const manager = new LeonidaWorldManager();
+    const startCash = manager.cash;
+
+    const swapped = manager.swapProtagonist({ x: 10, z: 20 }, 1.2);
+    expect(swapped.id).toBe('maya');
+    expect(manager.protagonists.alex.x).toBe(10);
+
+    const ramp = STUNT_RAMPS[0];
+    const stunt = manager.step(0.1, { x: ramp.x, z: ramp.z }, true, 22);
+    expect(stunt.stuntTriggered?.reward).toBeGreaterThan(75);
+    expect(manager.cash).toBeGreaterThan(startCash);
+
+    const race = manager.startRace('plaza-circuit');
+    expect(race.totalCheckpoints).toBeGreaterThan(1);
+    const cp1 = manager.step(0.1, race.target, true, 18);
+    expect(cp1.raceCheckpoint).toBe(1);
   });
 });

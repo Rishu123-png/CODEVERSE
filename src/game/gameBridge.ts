@@ -14,6 +14,8 @@ export interface GameToast {
   xp?: number;
 }
 
+import type { QualityPreset } from '../graphics/graphicsSettings';
+
 export type BridgeCommand =
   | { type: 'action'; id?: string }
   | { type: 'conversation-action'; action: string }
@@ -21,6 +23,7 @@ export type BridgeCommand =
   | { type: 'opening'; phase: OpeningPhase }
   | { type: 'overlay'; open: boolean }
   | { type: 'exposure'; value: number }
+  | { type: 'quality'; preset: QualityPreset }
   | { type: 'mute'; muted: boolean }
   | { type: 'resume' }
   | { type: 'reset' }
@@ -32,7 +35,13 @@ export type BridgeCommand =
   | { type: 'cycle-weather' }
   | { type: 'cycle-time' }
   | { type: 'toggle-headlights' }
-  | { type: 'cycle-radio' };
+  | { type: 'cycle-radio' }
+  | { type: 'cycle-neon' }
+  | { type: 'repair-vehicle' }
+  | { type: 'swap-protagonist' }
+  | { type: 'start-race'; raceId?: string }
+  | { type: 'cancel-race' }
+  | { type: 'honk-horn' };
 
 type Listener<T> = (value: T) => void;
 

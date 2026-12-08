@@ -4,8 +4,10 @@ import { checkAborted } from '../../graphics/rendererPolicy';
 import { retireRemovedMeshReferences } from '../../graphics/meshReferences';
 import * as B from '../babylon';
 import type { CanopyVolume } from '../cameraClearance';
-import { CITY_TREES, WORLD_PARCELS } from '../cityLayout';
+import { CITY_TREES, SIGNAL_POLES, WORLD_PARCELS } from '../cityLayout';
+import { STUNT_RAMPS } from '../leonidaEvents';
 import { viceAtmosphereAt } from '../dayCycle';
+import type { QualityProfile } from '../../graphics/graphicsSettings';
 import type { WeatherState } from '../weatherSystem';
 import { ACCENT_TREES, STREET_TREES } from '../districtLayout';
 import { CITY_ARRIVAL } from '../driveObjective';
@@ -179,6 +181,11 @@ export async function setupAtmosphere(
     sun.diffuse.set(atmo.sunColor[0], atmo.sunColor[1], atmo.sunColor[2]);
     skyMaterial.alpha = 1;
     skyMaterial.reflectionTexture!.level = atmo.skyReflectionLevel;
+    skyMaterial.emissiveColor.set(
+      atmo.warmth * 0.24 + atmo.night * 0.03 + flash * 0.3,
+      atmo.warmth * 0.08 + atmo.night * 0.02 + flash * 0.32,
+      atmo.warmth * 0.14 + atmo.night * 0.09 + flash * 0.4,
+    );
     scene.fogDensity = weather.fogDensity;
     scene.fogColor.set(
       Math.min(1, atmo.fogColor[0] + flash * 0.3),
@@ -399,6 +406,115 @@ export function setupPlazaMarkers(scene: B.Scene, shadow: B.ShadowGenerator) {
     dispose() {
       arrivalRing.dispose();
       arrivalMaterial.dispose();
+    },
+  };
+}
+
+export function setupLeonidaWorldProps(scene: B.Scene) {
+  const lampMat = new B.StandardMaterial('vice streetlight glow', scene);
+  lampMat.diffuseColor = B.Color3.FromHexString('#ffdba6');
+  lampMat.emissiveColor = B.Color3.FromHexString('#ffbf70');
+  lampMat.disableLighting = true;
+
+  const lampBoxes = SIGNAL_POLES.filter((_, i) => i % 2 === 0).map((p, i) => {
+    const m = B.MeshBuilder.CreateBox(
+      `vice-lamp-${i}`,
+      { width: 0.42, height: 0.16, depth: 0.42 },
+      scene,
+    );
+    m.position.set(p.x, 4.35, p.z);
+    m.isPickable = false;
+    return m;
+  });
+  const streetlights =
+    lampBoxes.length > 0
+      ? B.Mesh.MergeMeshes(lampBoxes, true, true, undefined, false, false)
+      : null;
+  if (streetlights) {
+    streetlights.name = 'vice-streetlights-batch';
+    streetlights.material = lampMat;
+    streetlights.isPickable = false;
+    streetlights.doNotSyncBoundingInfo = true;
+    streetlights.freezeWorldMatrix();
+    streetlights.setEnabled(false);
+  }
+
+  const rampMat = new B.PBRMaterial('leonida stunt ramp', scene);
+  rampMat.albedoColor = B.Color3.FromHexString('#213646');
+  rampMat.roughness = 0.55;
+  rampMat.metallic = 0.25;
+  rampMat.emissiveColor = B.Color3.FromHexString('#0c3852');
+
+  const rampMeshes = STUNT_RAMPS.map((r) => {
+    const m = B.MeshBuilder.CreateBox(
+      `stunt-ramp-${r.id}`,
+      { width: r.width, height: 0.35, depth: r.length },
+      scene,
+    );
+    m.position.set(r.x, 0.32, r.z);
+    m.rotation.y = r.yaw;
+    m.rotation.x = -0.22;
+    m.isPickable = false;
+    return m;
+  });
+  const ramps = B.Mesh.MergeMeshes(
+    rampMeshes,
+    true,
+    true,
+    undefined,
+    false,
+    false,
+  );
+  if (ramps) {
+    ramps.name = 'leonida-stunt-ramps-batch';
+    ramps.material = rampMat;
+    ramps.isPickable = false;
+    ramps.receiveShadows = true;
+    ramps.doNotSyncBoundingInfo = true;
+    ramps.freezeWorldMatrix();
+  }
+
+  const raceMat = new B.StandardMaterial('leonida race checkpoint', scene);
+  raceMat.diffuseColor = B.Color3.FromHexString('#ff52c8');
+  raceMat.emissiveColor = B.Color3.FromHexString('#ff2fb2');
+  raceMat.disableLighting = true;
+
+  const raceRing = B.MeshBuilder.CreateTorus(
+    'leonida-race-checkpoint-ring',
+    { diameter: 14, thickness: 0.22, tessellation: 32 },
+    scene,
+  );
+  raceRing.material = raceMat;
+  raceRing.isPickable = false;
+  raceRing.setEnabled(false);
+
+  return {
+    update(
+      neonGlow: number,
+      raceTarget?: { x: number; z: number } | null,
+      phase = 0,
+    ) {
+      if (streetlights) {
+        const showLamps = neonGlow > 0.24;
+        if (streetlights.isEnabled() !== showLamps) {
+          streetlights.setEnabled(showLamps);
+        }
+      }
+      if (raceTarget) {
+        if (!raceRing.isEnabled()) raceRing.setEnabled(true);
+        raceRing.position.set(raceTarget.x, 0.35, raceTarget.z);
+        raceRing.scaling.setAll(1 + Math.sin(phase * 4) * 0.05);
+      } else if (raceRing.isEnabled()) {
+        raceRing.setEnabled(false);
+      }
+    },
+    dispose() {
+      streetlights?.dispose();
+      lampMat.dispose();
+      ramps?.dispose();
+      rampMat.dispose();
+      raceRing.dispose();
+      raceMat.dispose();
     },
   };
 }
@@ -638,29 +754,11 @@ export function setupPostProcessing(
       if (mesh.material === m) shadow.removeShadowCaster(mesh);
   }
 
-  const ao = new B.SSAO2RenderingPipeline(
-    'plaza contact occlusion',
-    scene,
-    { ssaoRatio: 0.5, blurRatio: 1 },
-    [camera],
-    true,
-  );
-  ao.radius = 0.65;
-  ao.totalStrength = 0.65;
-  ao.base = 0.8;
-  ao.samples = 16;
-  ao.textureSamples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples);
-  ao.bilateralSoften = 1.0;
-  ao.bilateralTolerance = 0.15;
-  ao.expensiveBlur = true;
+  let ao: B.SSAO2RenderingPipeline | undefined;
+  let glow: B.GlowLayer | undefined;
+  let currentTier: QualityProfile['tier'] | undefined;
 
   const fxaa = new B.FxaaPostProcess('final edge antialiasing', 1, camera);
-
-  const glow = new B.GlowLayer('vice neon bloom', scene, {
-    mainTextureFixedSize: 256,
-    blurKernelSize: 24,
-  });
-  glow.intensity = 0.28;
 
   // Lightweight procedural rain streak emitter using an inline dynamic droplet texture.
   const rainTex = new B.DynamicTexture(
@@ -670,29 +768,31 @@ export function setupPostProcessing(
     false,
   );
   const rCtx = rainTex.getContext();
-  const grad = rCtx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, 'rgba(180,225,255,0)');
-  grad.addColorStop(0.5, 'rgba(195,235,255,0.75)');
-  grad.addColorStop(1, 'rgba(220,245,255,0)');
-  rCtx.fillStyle = grad;
-  rCtx.fillRect(2, 0, 4, 64);
-  rainTex.update();
+  if (rCtx && typeof rCtx.createLinearGradient === 'function') {
+    const grad = rCtx.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, 'rgba(180,225,255,0)');
+    grad.addColorStop(0.5, 'rgba(195,235,255,0.75)');
+    grad.addColorStop(1, 'rgba(220,245,255,0)');
+    rCtx.fillStyle = grad;
+    rCtx.fillRect(2, 0, 4, 64);
+    rainTex.update();
+  }
 
   const rainEmitter = new B.TransformNode('leonida rain anchor', scene);
-  const rain = new B.ParticleSystem('leonida rain', 900, scene);
+  const rain = new B.ParticleSystem('leonida rain', 420, scene);
   rain.particleTexture = rainTex;
   rain.emitter = rainEmitter as unknown as AbstractMesh;
-  rain.minEmitBox = new B.Vector3(-22, 14, -22);
-  rain.maxEmitBox = new B.Vector3(22, 19, 22);
+  rain.minEmitBox = new B.Vector3(-18, 12, -18);
+  rain.maxEmitBox = new B.Vector3(18, 16, 18);
   rain.color1 = new B.Color4(0.75, 0.88, 1, 0.45);
   rain.color2 = new B.Color4(0.58, 0.78, 0.98, 0.25);
   rain.colorDead = new B.Color4(0.5, 0.7, 0.95, 0);
   rain.minSize = 0.14;
-  rain.maxSize = 0.26;
+  rain.maxSize = 0.24;
   rain.minScaleY = 6;
-  rain.maxScaleY = 10;
-  rain.minLifeTime = 0.45;
-  rain.maxLifeTime = 0.7;
+  rain.maxScaleY = 9;
+  rain.minLifeTime = 0.42;
+  rain.maxLifeTime = 0.65;
   rain.emitRate = 0;
   rain.direction1 = new B.Vector3(-1.5, -24, -1.5);
   rain.direction2 = new B.Vector3(-0.5, -28, -0.5);
@@ -701,26 +801,66 @@ export function setupPostProcessing(
   rain.updateSpeed = 0.025;
   rain.start();
 
+  const applyQuality = (quality: QualityProfile) => {
+    if (currentTier === quality.tier) return;
+    currentTier = quality.tier;
+    scene.getEngine().setHardwareScalingLevel(quality.hardwareScalingLevel);
+    if (quality.ssao === 'off') {
+      ao?.dispose();
+      ao = undefined;
+    } else if (!ao) {
+      ao = new B.SSAO2RenderingPipeline(
+        'plaza contact occlusion',
+        scene,
+        { ssaoRatio: 0.5, blurRatio: 0.75 },
+        [camera],
+        true,
+      );
+      ao.radius = 0.65;
+      ao.totalStrength = 0.58;
+      ao.base = 0.82;
+      ao.samples = quality.ssao === 'medium' ? 12 : 8;
+      ao.textureSamples = 1;
+      ao.bilateralSoften = 1.0;
+      ao.bilateralTolerance = 0.15;
+      ao.expensiveBlur = false;
+    }
+    if (!quality.glow) {
+      glow?.dispose();
+      glow = undefined;
+    } else if (!glow) {
+      glow = new B.GlowLayer('vice neon bloom', scene, {
+        mainTextureFixedSize: 256,
+        blurKernelSize: 16,
+      });
+      glow.intensity = 0.25;
+    }
+  };
+
   return {
+    applyQuality,
     updateAtmosphereEffects(
       playerPos: B.Vector3,
       rainIntensity: number,
       neonGlow: number,
       paused: boolean,
+      quality: QualityProfile,
     ) {
-      glow.intensity = 0.18 + neonGlow * 0.36;
+      applyQuality(quality);
+      if (glow) glow.intensity = 0.18 + neonGlow * 0.34;
       rainEmitter.position.set(playerPos.x, playerPos.y, playerPos.z);
-      rain.emitRate = paused || rainIntensity <= 0.05 ? 0 : rainIntensity * 750;
+      rain.emitRate =
+        paused || rainIntensity <= 0.05 ? 0 : rainIntensity * quality.rainCap;
     },
     dispose() {
       rain.stop();
       rain.dispose();
       rainTex.dispose();
       rainEmitter.dispose();
-      glow.dispose();
+      glow?.dispose();
       retire();
       fxaa.dispose();
-      ao.dispose();
+      ao?.dispose();
       probe.dispose();
     },
   };

@@ -38,6 +38,7 @@ import { MARKET_WALK_ROUTE, roadDistance } from './cityLayout';
 import { COMMUTER_TRIP, CommuterJourney, commuterRoute } from './commuter';
 import { driverSeat } from './vehicleSeat';
 import * as B from './babylon';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { groundHeight, moveWithCollision } from './movement';
 import {
@@ -200,15 +201,6 @@ export async function createCityLife(
     headlightMat.emissiveColor = B.Color3.FromHexString('#dff2ff');
     headlightMat.disableLighting = true;
 
-    const headlightOffMat = new B.StandardMaterial('car-headlight-off', scene);
-    headlightOffMat.diffuseColor = B.Color3.FromHexString('#3b464f');
-    headlightOffMat.emissiveColor = B.Color3.Black();
-
-    const taillightMat = new B.StandardMaterial('car-taillight', scene);
-    taillightMat.diffuseColor = B.Color3.FromHexString('#ff2b4a');
-    taillightMat.emissiveColor = B.Color3.FromHexString('#991128');
-    taillightMat.disableLighting = true;
-
     const brakelightMat = new B.StandardMaterial('car-brakelight', scene);
     brakelightMat.diffuseColor = B.Color3.FromHexString('#ff4d66');
     brakelightMat.emissiveColor = B.Color3.FromHexString('#ff1e3c');
@@ -230,8 +222,14 @@ export async function createCityLife(
     policeBlueOn.emissiveColor = B.Color3.FromHexString('#1a7aff');
     policeBlueOn.disableLighting = true;
 
-    const policeDim = new B.StandardMaterial('police-bar-dim', scene);
-    policeDim.diffuseColor = B.Color3.FromHexString('#162638');
+    const scratchObstacles: Array<{
+      x: number;
+      z: number;
+      yaw?: number;
+      speed?: number;
+      model?: CarState['model'];
+      radius: number;
+    }> = [];
 
     const playerHeadlight = new B.SpotLight(
       'player-vehicle-headlight',
@@ -253,6 +251,42 @@ export async function createCityLife(
     playerUnderglow.diffuse = B.Color3.FromHexString('#00e5ff');
     playerUnderglow.intensity = 0;
     playerUnderglow.range = 7.5;
+
+    // Lightweight pooled smoke emitter for tire drifts & damaged engines.
+    const smokeTex = new B.DynamicTexture(
+      'car-smoke-tex',
+      { width: 32, height: 32 },
+      scene,
+      false,
+    );
+    const sCtx = smokeTex.getContext();
+    if (sCtx && typeof sCtx.createRadialGradient === 'function') {
+      const grad = sCtx.createRadialGradient(16, 16, 2, 16, 16, 15);
+      grad.addColorStop(0, 'rgba(225,232,240,0.65)');
+      grad.addColorStop(1, 'rgba(225,232,240,0)');
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 32, 32);
+      smokeTex.update();
+    }
+    const smokeAnchor = new B.TransformNode('car-smoke-anchor', scene);
+    const carSmoke = new B.ParticleSystem('car-smoke', 120, scene);
+    carSmoke.particleTexture = smokeTex;
+    carSmoke.emitter = smokeAnchor as unknown as AbstractMesh;
+    carSmoke.minEmitBox = new B.Vector3(-0.6, 0, -0.4);
+    carSmoke.maxEmitBox = new B.Vector3(0.6, 0.2, 0.4);
+    carSmoke.color1 = new B.Color4(0.85, 0.88, 0.92, 0.42);
+    carSmoke.color2 = new B.Color4(0.55, 0.58, 0.62, 0.25);
+    carSmoke.colorDead = new B.Color4(0.3, 0.32, 0.35, 0);
+    carSmoke.minSize = 0.35;
+    carSmoke.maxSize = 0.85;
+    carSmoke.minLifeTime = 0.35;
+    carSmoke.maxLifeTime = 0.75;
+    carSmoke.emitRate = 0;
+    carSmoke.direction1 = new B.Vector3(-0.4, 1.2, -0.4);
+    carSmoke.direction2 = new B.Vector3(0.4, 2.1, 0.4);
+    carSmoke.minEmitPower = 0.6;
+    carSmoke.maxEmitPower = 1.4;
+    carSmoke.start();
 
     const cars: {
       root: B.TransformNode;
@@ -276,6 +310,11 @@ export async function createCityLife(
       policeRight?: B.Mesh;
       roll: number;
       steer: number;
+      chassisPitch: number;
+      chassisRoll: number;
+      prevSpeed: number;
+      prevYaw: number;
+      integrity: number;
     }[] = [];
     const actors: {
       root: B.TransformNode;
@@ -402,8 +441,9 @@ export async function createCityLife(
           0.62,
           prof.offsetZ + prof.halfLength * 1.08,
         );
-        hl.material = headlightOffMat;
+        hl.material = headlightMat;
         hl.isPickable = false;
+        hl.setEnabled(false);
         headlights.push(hl);
 
         const tl = B.MeshBuilder.CreateBox(
@@ -417,8 +457,9 @@ export async function createCityLife(
           0.68,
           prof.offsetZ - prof.halfLength * 1.08,
         );
-        tl.material = taillightMat;
+        tl.material = brakelightMat;
         tl.isPickable = false;
+        tl.setEnabled(false);
         taillights.push(tl);
       }
       let underglow: B.Mesh | undefined;
@@ -480,6 +521,11 @@ export async function createCityLife(
         underglow,
         roll: 0,
         steer: 0,
+        chassisPitch: 0,
+        chassisRoll: 0,
+        prevSpeed: 0,
+        prevYaw: yaw,
+        integrity: 100,
         wheels: (
           root
             .getDescendants()
@@ -754,7 +800,7 @@ export async function createCityLife(
     function applyCar(car: (typeof cars)[number], dt = 0) {
       const spec = VEHICLE_SPECS[car.state.model ?? 'concept'].suspension,
         target = groundHeight(car.state.z, car.state.x) + spec.rideHeight;
-      if (dt) {
+      if (dt > 0.0001) {
         dampSpring(
           car.suspension,
           target,
@@ -765,9 +811,28 @@ export async function createCityLife(
           target - spec.travel,
           Math.min(target + spec.travel, car.suspension.value),
         );
-      } else car.suspension.value = target;
+        const accel = Math.max(
+          -14,
+          Math.min(14, (car.state.speed - car.prevSpeed) / dt),
+        );
+        const yawRate =
+          Math.atan2(
+            Math.sin(car.state.yaw - car.prevYaw),
+            Math.cos(car.state.yaw - car.prevYaw),
+          ) / dt;
+        const latG = Math.max(-12, Math.min(12, car.state.speed * yawRate));
+        const targetPitch = -accel * 0.0032;
+        const targetRoll = latG * 0.0045;
+        const blend = 1 - Math.exp(-dt * 9);
+        car.chassisPitch += (targetPitch - car.chassisPitch) * blend;
+        car.chassisRoll += (targetRoll - car.chassisRoll) * blend;
+      } else {
+        car.suspension.value = target;
+      }
+      car.prevSpeed = car.state.speed;
+      car.prevYaw = car.state.yaw;
       car.root.position.set(car.state.x, car.suspension.value, car.state.z);
-      car.root.rotation.y = car.state.yaw;
+      car.root.rotation.set(car.chassisPitch, car.state.yaw, car.chassisRoll);
     }
     cars.forEach((c) => applyCar(c));
     // Physical contact only. Forecast/yield belongs to AI, never the driver's
@@ -940,6 +1005,37 @@ export async function createCityLife(
         }
         return best;
       },
+      get vehicleIntegrity() {
+        return Math.round(cars[occupiedCar].integrity);
+      },
+      setNeonColor(hex: string) {
+        const c = B.Color3.FromHexString(hex);
+        underglowMat.diffuseColor.copyFrom(c);
+        underglowMat.emissiveColor.copyFrom(c);
+        playerUnderglow.diffuse.copyFrom(c);
+      },
+      repairVehicle() {
+        cars[occupiedCar].integrity = 100;
+      },
+      honkHorn(p: Position2) {
+        for (const a of actors) {
+          if (a.seatId || !a.root.isEnabled()) continue;
+          const dx = a.walker.x - p.x;
+          const dz = a.walker.z - p.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 14 && d > 0.2) {
+            a.brain = 'evading';
+            const step = moveWithCollision(
+              a.walker,
+              (dx / d) * 1.4,
+              (dz / d) * 1.4,
+            );
+            a.walker.x = step.x;
+            a.walker.z = step.z;
+            a.walker.wait = 0;
+          }
+        }
+      },
       availableVehicles(p: Position2) {
         return cars
           .map((c, i) => ({ c, i }))
@@ -1062,6 +1158,8 @@ export async function createCityLife(
           nightFactor?: number;
           wantedStars?: number;
           hour?: number;
+          npcCap?: number;
+          spotLights?: boolean;
         },
       ) {
         impactSpeed = 0;
@@ -1070,6 +1168,8 @@ export async function createCityLife(
         const headlightsOn = options?.headlights ?? true;
         const nightFactor = options?.nightFactor ?? 0;
         const wantedStars = options?.wantedStars ?? 0;
+        const npcCap = options?.npcCap ?? 36;
+        const spotLights = options?.spotLights ?? true;
         if (paused) {
           playerHeadlight.intensity = 0;
           playerUnderglow.intensity = 0;
@@ -1134,7 +1234,7 @@ export async function createCityLife(
           for (const plan of candidates) {
             if (
               actors.filter((a) => a.root.isEnabled()).length >=
-              populationCapacity(scene.getEngine().getFps())
+              Math.min(npcCap, populationCapacity(scene.getEngine().getFps()))
             )
               break;
             if (
@@ -1187,6 +1287,12 @@ export async function createCityLife(
             (x, z, yaw) => occupied(x, z, occupiedCar, yaw),
             (speed) => {
               impactSpeed = Math.max(impactSpeed, speed);
+              if (speed > 4) {
+                cars[occupiedCar].integrity = Math.max(
+                  15,
+                  cars[occupiedCar].integrity - Math.min(28, speed * 1.35),
+                );
+              }
             },
             roadGrip,
           );
@@ -1204,19 +1310,51 @@ export async function createCityLife(
           if (c.lodTime < (distance < 95 ? 0 : 0.35)) continue;
           const step = c.lodTime;
           c.lodTime = 0;
-          const obstacles = [
-            ...cars
-              .filter((other) => other !== c)
-              .map((other) => ({ ...other.state, radius: 1.85 })),
-            ...actors
-              .filter((a) => !(a.id === 15 && ownerHidden()))
-              .map((a) => ({ ...a.walker, radius: 0.3 })),
-            ...(!driving
-              ? [{ x: player.position.x, z: player.position.z, radius: 0.3 }]
-              : []),
-          ];
+          scratchObstacles.length = 0;
+          for (let j = 0; j < cars.length; j++) {
+            const other = cars[j];
+            if (
+              other !== c &&
+              Math.abs(other.state.x - c.state.x) < 42 &&
+              Math.abs(other.state.z - c.state.z) < 42
+            ) {
+              scratchObstacles.push({
+                x: other.state.x,
+                z: other.state.z,
+                yaw: other.state.yaw,
+                speed: other.state.speed,
+                model: other.state.model,
+                radius: 1.85,
+              });
+            }
+          }
+          for (let j = 0; j < actors.length; j++) {
+            const a = actors[j];
+            if (
+              !(a.id === 15 && ownerHidden()) &&
+              Math.abs(a.walker.x - c.state.x) < 28 &&
+              Math.abs(a.walker.z - c.state.z) < 28
+            ) {
+              scratchObstacles.push({
+                x: a.walker.x,
+                z: a.walker.z,
+                yaw: a.walker.yaw,
+                speed: a.walker.speed,
+                radius: 0.3,
+              });
+            }
+          }
+          if (!driving) {
+            scratchObstacles.push({
+              x: player.position.x,
+              z: player.position.z,
+              radius: 0.3,
+            });
+          }
           const pursuing =
-            c.role === 'police' && wantedStars > 0 && distance < 140;
+            c.role === 'police' &&
+            wantedStars > 0 &&
+            distance < (wantedStars >= 4 ? 220 : 140);
           for (let elapsed = 0; elapsed < step - 0.000001;) {
             const h = Math.min(0.05, step - elapsed);
             let input: ReturnType<typeof trafficInput>;
@@ -1229,10 +1367,10 @@ export async function createCityLife(
                 Math.sin(targetYaw - c.state.yaw),
                 Math.cos(targetYaw - c.state.yaw),
               );
-              const stopForTarget = distance < 7.5;
+              const stopForTarget = distance < (wantedStars >= 3 ? 5.8 : 7.5);
               input = {
-                throttle: stopForTarget ? 0 : 0.9,
-                steer: Math.max(-1, Math.min(1, -yawErr * 1.4)),
+                throttle: stopForTarget ? 0 : wantedStars >= 3 ? 1 : 0.88,
+                steer: Math.max(-1, Math.min(1, -yawErr * 1.45)),
                 brake: stopForTarget && c.state.speed > 1.5,
               };
             } else {
@@ -1241,7 +1379,7 @@ export async function createCityLife(
                 c.ai,
                 clock - step + elapsed,
                 h,
-                obstacles,
+                scratchObstacles,
                 roadGrip,
               );
             }
@@ -1307,32 +1445,30 @@ export async function createCityLife(
               ? headlightsOn
               : c.traffic && lightsVisible;
             for (const hl of c.headlights) {
-              hl.material = hlActive ? headlightMat : headlightOffMat;
+              if (hl.isEnabled() !== hlActive) hl.setEnabled(hlActive);
             }
             const brActive =
-              (isPlayerCar && playerBraking) ||
+              (isPlayerCar && (playerBraking || headlightsOn)) ||
               (c.traffic && (c.ai.waiting !== null || c.state.speed < 0.2));
             for (const tl of c.taillights) {
-              tl.material = brActive ? brakelightMat : taillightMat;
+              if (tl.isEnabled() !== brActive) tl.setEnabled(brActive);
             }
             if (c.underglow) {
-              c.underglow.setEnabled(
-                isPlayerCar && (headlightsOn || nightFactor > 0.15),
-              );
+              const showGlow =
+                isPlayerCar && (headlightsOn || nightFactor > 0.15);
+              if (c.underglow.isEnabled() !== showGlow) {
+                c.underglow.setEnabled(showGlow);
+              }
             }
             if (c.policeLeft && c.policeRight) {
               const activePolice =
-                wantedStars > 0 || nightFactor > 0.25 || c.traffic;
-              c.policeLeft.material = activePolice
-                ? strobePhase
-                  ? policeRedOn
-                  : policeDim
-                : policeDim;
-              c.policeRight.material = activePolice
-                ? strobePhase
-                  ? policeDim
-                  : policeBlueOn
-                : policeDim;
+                wantedStars > 0 || (c.traffic && nightFactor > 0.25);
+              const leftOn = activePolice && strobePhase;
+              const rightOn = activePolice && !strobePhase;
+              if (c.policeLeft.isEnabled() !== leftOn)
+                c.policeLeft.setEnabled(leftOn);
+              if (c.policeRight.isEnabled() !== rightOn)
+                c.policeRight.setEnabled(rightOn);
             }
           }
           if (c.driver) {
@@ -1377,7 +1513,7 @@ export async function createCityLife(
             );
           }
         });
-        if (driving) {
+        if (driving && spotLights) {
           const active = cars[occupiedCar];
           const sinY = Math.sin(active.state.yaw);
           const cosY = Math.cos(active.state.yaw);
@@ -1402,6 +1538,26 @@ export async function createCityLife(
         } else {
           playerHeadlight.intensity = 0;
           playerUnderglow.intensity = 0;
+        }
+        if (driving) {
+          const active = cars[occupiedCar];
+          const sinY = Math.sin(active.state.yaw);
+          const cosY = Math.cos(active.state.yaw);
+          const smoking = active.integrity < 45;
+          const drifting = !!active.state.drifting;
+          if (smoking || drifting) {
+            const zOff = smoking ? 1.5 : -1.5;
+            smokeAnchor.position.set(
+              active.state.x + sinY * zOff,
+              active.root.position.y + (smoking ? 0.85 : 0.18),
+              active.state.z + cosY * zOff,
+            );
+            carSmoke.emitRate = drifting ? 45 : 24;
+          } else {
+            carSmoke.emitRate = 0;
+          }
+        } else {
+          carSmoke.emitRate = 0;
         }
         if (driving) {
           const car = cars[occupiedCar],
@@ -1854,16 +2010,17 @@ export async function createCityLife(
           c.driver?.dispose();
           c.driverClips?.forEach((g) => g.dispose());
         }
+        carSmoke.stop();
+        carSmoke.dispose();
+        smokeTex.dispose();
+        smokeAnchor.dispose();
         playerHeadlight.dispose();
         playerUnderglow.dispose();
         headlightMat.dispose();
-        headlightOffMat.dispose();
-        taillightMat.dispose();
         brakelightMat.dispose();
         underglowMat.dispose();
         policeRedOn.dispose();
         policeBlueOn.dispose();
-        policeDim.dispose();
         signal.removeEventListener('abort', releaseSources);
         releaseSources();
       },

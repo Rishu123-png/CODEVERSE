@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import {
   COASTLINE,
   MAPPED_WATER,
@@ -14,7 +15,25 @@ import {
 } from '../game/cityLayout';
 import { CITY_BLOCKS } from '../game/districtLayout';
 import type { Position2 } from '../game/movement';
-export function MapLayers({ route = [] }: { route?: Position2[] }) {
+
+// Precompute immutable world geometry SVG strings once at module load so minimap
+// ticks never re-run trigonometric shoreline math or parcel flattening.
+const COASTLINE_POINTS = COASTLINE.map((p) => `${p.x},${p.z}`).join(' ');
+const INLAND_POINTS = Array.from({ length: COAST_SEGMENTS }, (_, i) =>
+  coastalPoint(i, 0.55),
+)
+  .map((p) => `${p.x},${p.z}`)
+  .join(' ');
+const ROAD_BORDERS = [
+  ...AVENUES_X.map((x) => `M${x},${b.minZ}V${b.maxZ}`),
+  ...AVENUES_Z.map((z) => `M${b.minX},${z}H${b.maxX}`),
+];
+const ALL_PARCEL_RECTS = [
+  ...CITY_BLOCKS,
+  ...WORLD_PARCELS.flatMap(parcelFootprints),
+];
+
+const StaticCityLayers = memo(function StaticCityLayers() {
   return (
     <>
       <rect
@@ -25,19 +44,12 @@ export function MapLayers({ route = [] }: { route?: Position2[] }) {
         fill="#102f40"
       />
       <polygon
-        points={COASTLINE.map((p) => `${p.x},${p.z}`).join(' ')}
+        points={COASTLINE_POINTS}
         fill="#9b9272"
         stroke="#b5ae88"
         strokeWidth="2"
       />
-      <polygon
-        points={Array.from({ length: COAST_SEGMENTS }, (_, i) =>
-          coastalPoint(i, 0.55),
-        )
-          .map((p) => `${p.x},${p.z}`)
-          .join(' ')}
-        fill="#536856"
-      />
+      <polygon points={INLAND_POINTS} fill="#536856" />
       <rect
         x={b.minX}
         y={b.minZ}
@@ -45,10 +57,7 @@ export function MapLayers({ route = [] }: { route?: Position2[] }) {
         height={b.maxZ - b.minZ}
         fill="#213739"
       />
-      {[
-        ...AVENUES_X.map((x) => `M${x},${b.minZ}V${b.maxZ}`),
-        ...AVENUES_Z.map((z) => `M${b.minX},${z}H${b.maxX}`),
-      ].map((d) => (
+      {ROAD_BORDERS.map((d) => (
         <path key={d} d={d} stroke="#14292f" strokeWidth="13" />
       ))}
       {AVENUES_X.map((x) => (
@@ -67,19 +76,17 @@ export function MapLayers({ route = [] }: { route?: Position2[] }) {
           strokeWidth="8"
         />
       ))}
-      {[...CITY_BLOCKS, ...WORLD_PARCELS.flatMap(parcelFootprints)].map(
-        (p, i) => (
-          <rect
-            key={i}
-            x={p.x - p.w / 2}
-            y={p.z - p.d / 2}
-            width={p.w}
-            height={p.d}
-            rx="1"
-            fill="#587077"
-          />
-        ),
-      )}
+      {ALL_PARCEL_RECTS.map((p, i) => (
+        <rect
+          key={i}
+          x={p.x - p.w / 2}
+          y={p.z - p.d / 2}
+          width={p.w}
+          height={p.d}
+          rx="1"
+          fill="#587077"
+        />
+      ))}
       {EXTENSION_PARKS.map((p) => (
         <rect
           key={p.id}
@@ -112,18 +119,34 @@ export function MapLayers({ route = [] }: { route?: Position2[] }) {
         strokeDasharray="4 5"
         strokeWidth="1"
       />
-      {route.length > 1 && (
+    </>
+  );
+});
+
+export const MapLayers = memo(function MapLayers({
+  route = [],
+}: {
+  route?: Position2[];
+}) {
+  const routePoints = useMemo(
+    () => (route.length > 1 ? route.map((p) => `${p.x},${p.z}`).join(' ') : ''),
+    [route],
+  );
+  return (
+    <>
+      <StaticCityLayers />
+      {routePoints && (
         <polyline
-          points={route.map((p) => `${p.x},${p.z}`).join(' ')}
+          points={routePoints}
           fill="none"
           stroke="#543f23"
           strokeWidth="8"
           strokeLinejoin="round"
         />
       )}
-      {route.length > 1 && (
+      {routePoints && (
         <polyline
-          points={route.map((p) => `${p.x},${p.z}`).join(' ')}
+          points={routePoints}
           fill="none"
           stroke="#ffd48a"
           strokeWidth="4.5"
@@ -132,8 +155,9 @@ export function MapLayers({ route = [] }: { route?: Position2[] }) {
       )}
     </>
   );
-}
-export function MapPlayer({
+});
+
+export const MapPlayer = memo(function MapPlayer({
   x,
   z,
   heading,
@@ -147,4 +171,4 @@ export function MapPlayer({
       <path d="M0,4L-3,-3L0,-1.7L3,-3Z" fill="white" />
     </g>
   );
-}
+});

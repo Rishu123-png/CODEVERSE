@@ -68,6 +68,149 @@
   font-size: 10px;
   font-weight: 500;
 }
+.vice-fps-badge {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(11, 24, 34, 0.85);
+  border: 1px solid rgba(111, 230, 181, 0.45);
+  color: #8ceec3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.vice-cash-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(16, 36, 26, 0.88);
+  border: 1px solid rgba(110, 238, 175, 0.48);
+  color: #8cf2bd;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.vice-race-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(34, 14, 42, 0.9);
+  border: 1px solid rgba(255, 82, 200, 0.6);
+  color: #ffe3f7;
+  font-size: 11px;
+}
+.vice-race-card button {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 130, 180, 0.5);
+  background: rgba(255, 64, 136, 0.22);
+  color: #ffd4ea;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.vice-car-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+  font-size: 10px;
+  color: #9ec0d1;
+}
+
+.vice-phone {
+  position: absolute;
+  right: 24px;
+  bottom: 84px;
+  z-index: 25;
+  width: 266px;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(
+    155deg,
+    rgba(14, 24, 36, 0.96),
+    rgba(32, 16, 44, 0.95)
+  );
+  border: 1px solid rgba(255, 118, 198, 0.5);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(14px);
+  color: #edf7fc;
+}
+.vice-phone header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(130, 200, 235, 0.2);
+}
+.vice-phone header small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1.6px;
+  color: #ff8fd0;
+}
+.vice-phone header button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+.vice-phone-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.vice-phone-grid button,
+.vice-phone-section > button {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(114, 214, 255, 0.25);
+  background: rgba(22, 42, 58, 0.8);
+  color: #e2f4fc;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.vice-phone-grid button:hover,
+.vice-phone-section > button:hover {
+  border-color: #ff7ac6;
+}
+.vice-phone-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+.vice-phone-section small {
+  font-size: 9px;
+  letter-spacing: 1.3px;
+  color: #8fd9ff;
+}
+.vice-phone-quality {
+  display: flex;
+  gap: 4px;
+}
+.vice-phone-quality button {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(114, 214, 255, 0.25);
+  background: rgba(18, 34, 48, 0.8);
+  color: #cce6f2;
+  font-size: 10px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.vice-phone-quality button[data-active='true'] {
+  border-color: #6fe6b5;
+  color: #8ceec3;
+  background: rgba(26, 62, 52, 0.85);
+}
 
 .vice-wanted-card {
   display: flex;

@@ -43,12 +43,25 @@ import { CameraController } from './runtime/cameraController';
 import { ShadowController } from './runtime/shadowController';
 import {
   setupAtmosphere,
+  setupLeonidaWorldProps,
   setupPlanting,
   setupPlazaMarkers,
   setupPostProcessing,
 } from './runtime/worldSetup';
+import { LeonidaWorldManager } from './leonidaEvents';
 import { clearWalkSegment } from './sidewalks';
-import { INITIAL_GAME_STATE, RADIO_STATIONS, type GameState } from './state';
+import {
+  INITIAL_GAME_STATE,
+  NEON_THEMES,
+  RADIO_STATIONS,
+  type GameState,
+} from './state';
+import {
+  qualitySetting,
+  resolveQualityProfile,
+  type QualityPreset,
+  type ResolvedQualityTier,
+} from '../graphics/graphicsSettings';
 import { dayPhaseLabel, daylightAt, formatClock, gameHour } from './dayCycle';
 import { WantedSystem } from './wantedSystem';
 import { WeatherSystem } from './weatherSystem';
@@ -234,6 +247,8 @@ export async function createGame(
 
     const markers = setupPlazaMarkers(scene, shadow);
     listeners.push(() => markers.dispose());
+    const leonidaProps = setupLeonidaWorldProps(scene);
+    listeners.push(() => leonidaProps.dispose());
 
     const { crowns, plantedRoots } = await setupPlanting(scene, shadow, load);
 
@@ -502,8 +517,8 @@ export async function createGame(
           )
         : [];
 
-    const currentAction = () => {
-      const choices = contextualActions();
+    const currentAction = (precomputed?: Interaction[]) => {
+      const choices = precomputed ?? contextualActions();
       const aimed =
         !life.driving && !seating.active
           ? selectRayTarget(choices, camera.getForwardRay(30), anchor)
@@ -593,10 +608,36 @@ export async function createGame(
     const vitals = new PlayerVitals();
     const wanted = new WantedSystem();
     const weather = new WeatherSystem();
+    const leonida = new LeonidaWorldManager();
     let timeOffsetHours = 0;
     let headlights = true;
     let radioIdx = 0;
+    let neonIdx = 0;
+    try {
+      const savedNeon = localStorage.getItem('codeverse:neon');
+      const found = NEON_THEMES.findIndex((t) => t.id === savedNeon);
+      if (found >= 0) neonIdx = found;
+    } catch {
+      /* optional storage */
+    }
+    life.setNeonColor(NEON_THEMES[neonIdx].hex);
+    let jumpY = 0;
+    let jumpVelY = 0;
     let impactFlash = 0;
+    let qualityPreset: QualityPreset = 'auto';
+    try {
+      qualityPreset = qualitySetting(localStorage.getItem('codeverse:quality'));
+    } catch {
+      /* optional storage */
+    }
+    let autoTier: ResolvedQualityTier = 'balanced';
+    let fpsSampleTimer = 0;
+    let highFpsStreak = 0;
+    let lowFpsStreak = 0;
+    let cachedTriangles = 0;
+    let triangleTimer = 2;
+    let currentFps = 60;
+    post.applyQuality(resolveQualityProfile(qualityPreset, autoTier));
     let playerIdentity = readPlayerIdentity();
     let plantingTick = 1;
     let state: GameState = { ...INITIAL_GAME_STATE };
@@ -792,6 +833,13 @@ export async function createGame(
               );
             }
             break;
+          case 'quality':
+            qualityPreset = cmd.preset;
+            lowFpsStreak = 0;
+            highFpsStreak = 0;
+            post.applyQuality(resolveQualityProfile(qualityPreset, autoTier));
+            publish();
+            break;
           case 'overlay':
             if (overlayOpen === cmd.open) return;
             overlayOpen = cmd.open;
@@ -863,6 +911,100 @@ export async function createGame(
             publish();
             break;
           }
+          case 'cycle-neon': {
+            neonIdx = (neonIdx + 1) % NEON_THEMES.length;
+            const theme = NEON_THEMES[neonIdx];
+            life.setNeonColor(theme.hex);
+            try {
+              localStorage.setItem('codeverse:neon', theme.id);
+            } catch {
+              /* optional storage */
+            }
+            gameBridge.publishToast('Garage Underglow', theme.label);
+            publish();
+            break;
+          }
+          case 'repair-vehicle': {
+            if (!life.driving) break;
+            if (life.vehicleIntegrity >= 100) {
+              gameBridge.publishToast('Garage', 'Vehicle already at 100%');
+              break;
+            }
+            if (!leonida.spendCash(50)) {
+              gameBridge.publishToast('Garage', 'Need $50 for quick repair');
+              break;
+            }
+            life.repairVehicle();
+            audio.uiSuccess();
+            gameBridge.publishToast(
+              'Vehicle Repaired',
+              '$-50 · 100% integrity',
+            );
+            publish();
+            break;
+          }
+          case 'honk-horn': {
+            if (life.driving && !state.paused) {
+              audio.horn();
+              life.honkHorn(playerRoot.position);
+            }
+            break;
+          }
+          case 'swap-protagonist': {
+            if (
+              life.driving ||
+              seating.active ||
+              state.interacting ||
+              state.paused
+            ) {
+              gameBridge.publishToast(
+                'Protagonist Swap',
+                'Exit vehicle or dialog to swap',
+              );
+              break;
+            }
+            const next = leonida.swapProtagonist(
+              playerRoot.position,
+              playerRoot.rotation.y,
+            );
+            const safe = checkpointSpawn(
+              {
+                version: 1,
+                x: next.x,
+                z: next.z,
+                heading: next.heading,
+                savedAt: Date.now(),
+              },
+              (p) => life.blocks(p),
+            );
+            jumpY = 0;
+            jumpVelY = 0;
+            playerRoot.position.set(
+              safe.x,
+              groundHeight(safe.z, safe.x),
+              safe.z,
+            );
+            playerRoot.rotation.y = safe.heading;
+            rig.reset(playerRoot.position);
+            audio.uiSuccess();
+            gameBridge.publishToast(`Switched to ${next.name}`, next.tagline);
+            publish();
+            break;
+          }
+          case 'start-race': {
+            const race = leonida.startRace(cmd.raceId);
+            audio.uiSuccess();
+            gameBridge.publishToast(
+              race.title,
+              `Reach ${race.totalCheckpoints} checkpoints · $${race.rewardCash} prize`,
+            );
+            publish();
+            break;
+          }
+          case 'cancel-race':
+            leonida.cancelRace();
+            publish();
+            break;
           case 'terminal-complete': {
             const challenge = CODING_CHALLENGES.find(
               (c) => c.id === cmd.challengeId,
@@ -875,12 +1017,13 @@ export async function createGame(
             );
             gameBridge.publishProgression(reward.snapshot);
             if (reward.newlyCompleted) {
+              leonida.addCash(200);
               if (reward.leveledUp) audio.uiLevelUp();
               else audio.uiSuccess();
               gameBridge.publishToast(
                 reward.leveledUp
                   ? `Level ${reward.snapshot.level} · ${reward.snapshot.rank}`
-                  : 'Terminal Solved',
+                  : 'Terminal Solved · +$200',
                 challenge.title,
                 reward.xpAwarded,
               );
@@ -978,6 +1121,10 @@ export async function createGame(
           't',
           'l',
           'n',
+          'k',
+          'g',
+          'f',
+          'c',
         ].includes(key)
       ) {
         event.preventDefault();
@@ -996,6 +1143,28 @@ export async function createGame(
         }
         if (key === 'n' && !state.paused && !state.interacting) {
           gameBridge.sendCommand({ type: 'cycle-radio' });
+        }
+        if (key === 'k' && life.driving && !state.paused) {
+          gameBridge.sendCommand({ type: 'cycle-neon' });
+        }
+        if (key === 'g' && life.driving && !state.paused) {
+          gameBridge.sendCommand({ type: 'repair-vehicle' });
+        }
+        if (key === 'f' && life.driving && !state.paused) {
+          gameBridge.sendCommand({ type: 'honk-horn' });
+        }
+        if (key === 'c' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({ type: 'swap-protagonist' });
+        }
+        if (
+          key === ' ' &&
+          !life.driving &&
+          !seating.active &&
+          !state.paused &&
+          !state.interacting &&
+          jumpY <= 0.02
+        ) {
+          jumpVelY = 7.1;
         }
         if (key === 'escape') {
           if (state.interacting) {
@@ -1085,6 +1254,38 @@ export async function createGame(
         !state.interacting &&
         opening === 'playing';
 
+      const quality = resolveQualityProfile(qualityPreset, autoTier);
+      if (simulating) {
+        fpsSampleTimer += dt;
+        if (fpsSampleTimer >= 1.5) {
+          fpsSampleTimer = 0;
+          const rawFps = scene.getEngine().getFps();
+          if (Number.isFinite(rawFps) && rawFps > 0) {
+            currentFps = Math.round(rawFps);
+            if (qualityPreset === 'auto') {
+              if (currentFps < 34) {
+                lowFpsStreak++;
+                highFpsStreak = 0;
+                if (lowFpsStreak >= 2 && autoTier !== 'performance') {
+                  autoTier = autoTier === 'high' ? 'balanced' : 'performance';
+                  lowFpsStreak = 0;
+                }
+              } else if (currentFps >= 55) {
+                highFpsStreak++;
+                lowFpsStreak = 0;
+                if (highFpsStreak >= 4 && autoTier === 'performance') {
+                  autoTier = 'balanced';
+                  highFpsStreak = 0;
+                }
+              } else {
+                lowFpsStreak = 0;
+                highFpsStreak = 0;
+              }
+            }
+          }
+        }
+      }
+
       const currentHour = gameHour(life.clock, timeOffsetHours);
       const weatherState = weather.snapshot();
       const dayInfo = daylightAt(currentHour);
@@ -1099,7 +1300,7 @@ export async function createGame(
       }
 
       lightElapsed += dt;
-      if (!characters.studioOpen && lightElapsed > 0.12) {
+      if (!characters.studioOpen && lightElapsed > 0.16) {
         lightElapsed = 0;
         atmosphere.updateDaylight(
           currentHour,
@@ -1112,6 +1313,7 @@ export async function createGame(
         weatherState.rainIntensity,
         neonGlow,
         !simulating,
+        quality,
       );
       audio.updateWeather(simulating ? weatherState.rainIntensity : 0);
 
@@ -1146,6 +1348,8 @@ export async function createGame(
           nightFactor: dayInfo.night,
           wantedStars: wanted.stars,
           hour: currentHour,
+          npcCap: quality.npcCap,
+          spotLights: quality.spotLights,
         },
       );
       if (simulating) roadSignals.update(dt, life.clock, playerRoot.position);
@@ -1164,13 +1368,45 @@ export async function createGame(
           health: vitals.health,
         });
         if (wantedOutcome.escaped) {
+          leonida.addCash(100);
           audio.uiSuccess();
           gameBridge.publishToast(
-            'Heat Cleared',
+            'Heat Cleared · +$100',
             'Evaded City Police pursuit',
             50,
           );
         }
+        const eventResult = leonida.step(
+          dt,
+          playerRoot.position,
+          life.driving,
+          life.driving ? life.vehicle.speed : 0,
+        );
+        if (eventResult.stuntTriggered) {
+          audio.uiLevelUp();
+          gameBridge.publishToast(
+            `Stunt Bonus · +$${eventResult.stuntTriggered.reward}`,
+            eventResult.stuntTriggered.label,
+          );
+        }
+        if (eventResult.raceCheckpoint !== undefined) {
+          audio.terminalBeep();
+        }
+        if (eventResult.raceWon) {
+          audio.uiLevelUp();
+          gameBridge.publishToast(
+            `Race Won · +$${eventResult.raceWon.reward}`,
+            eventResult.raceWon.title,
+          );
+        }
+        if (eventResult.raceFailed) {
+          gameBridge.publishToast('Time Trial Expired', eventResult.raceFailed);
+        }
+        leonidaProps.update(
+          neonGlow,
+          leonida.activeRace?.target ?? null,
+          phase,
+        );
         audio.updateSiren(worldActive && wanted.stars > 0, policeDist, phase);
       } else {
         audio.updateSiren(false, Infinity, phase);
@@ -1253,10 +1489,19 @@ export async function createGame(
       }
 
       if (!life.driving && !seating.active) {
-        playerRoot.position.y = groundHeight(
-          playerRoot.position.z,
-          playerRoot.position.x,
-        );
+        if (worldActive && (jumpY > 0 || jumpVelY !== 0)) {
+          jumpY += jumpVelY * dt;
+          jumpVelY -= 19.5 * dt;
+          if (jumpY <= 0) {
+            jumpY = 0;
+            jumpVelY = 0;
+          }
+        }
+        playerRoot.position.y =
+          groundHeight(playerRoot.position.z, playerRoot.position.x) + jumpY;
+      } else {
+        jumpY = 0;
+        jumpVelY = 0;
       }
 
       const motion = life.driving
@@ -1290,6 +1535,7 @@ export async function createGame(
         playerRoot.position,
         player.meshes,
         () => life.casters(),
+        quality.shadows,
       );
 
       gameplayBlend = cameraController.update({
@@ -1308,7 +1554,8 @@ export async function createGame(
         gameplayBlend,
       });
 
-      const nearbyAction = currentAction();
+      const liveActions = contextualActions();
+      const nearbyAction = currentAction(liveActions);
       markers.arrivalRing.setEnabled(
         driveObjective.progress.stage !== 'available' &&
           Math.hypot(
@@ -1370,9 +1617,12 @@ export async function createGame(
         }
       }
 
-      const nextActions = contextualActions().map(
-        ({ id, label, disabled, hint }) => ({ id, label, disabled, hint }),
-      );
+      const nextActions = liveActions.map(({ id, label, disabled, hint }) => ({
+        id,
+        label,
+        disabled,
+        hint,
+      }));
       state = {
         ...state,
         x: playerRoot.position.x,
@@ -1414,6 +1664,17 @@ export async function createGame(
         radioStation: RADIO_STATIONS[radioIdx].id,
         gear: computeGear(life.driving ? life.vehicle.speed : 0, life.driving),
         impactFlash,
+        fps: currentFps,
+        qualityPreset,
+        qualityTier: quality.tier,
+        neonTheme: NEON_THEMES[neonIdx].id,
+        vehicleHealth: life.driving ? life.vehicleIntegrity : 100,
+        cash: leonida.cash,
+        protagonistId: leonida.activeProtagonist,
+        protagonistName: leonida.protagonists[leonida.activeProtagonist].name,
+        activeRace: leonida.activeRace ? { ...leonida.activeRace } : null,
+        stuntsCompleted: leonida.stuntsCompleted,
+        racesWon: leonida.racesWon,
       };
       markers.ring.scaling.setAll(1 + Math.sin(phase * 2) * 0.04);
 
@@ -1430,9 +1691,14 @@ export async function createGame(
       }
 
       if (import.meta.env.DEV) {
-        let triangles = 0;
-        for (let i = 0; i < scene.meshes.length; i++) {
-          triangles += scene.meshes[i].getTotalIndices() / 3;
+        triangleTimer += dt;
+        if (triangleTimer >= 1.5) {
+          triangleTimer = 0;
+          let sum = 0;
+          for (let i = 0; i < scene.meshes.length; i++) {
+            sum += scene.meshes[i].getTotalIndices() / 3;
+          }
+          cachedTriangles = sum;
         }
         window.__CODEVERSE__ = {
           ...state,
@@ -1452,7 +1718,7 @@ export async function createGame(
           meshes: scene.meshes.length,
           skeletons: scene.skeletons.length,
           animationGroups: scene.animationGroups.length,
-          triangles,
+          triangles: cachedTriangles,
         };
         ownedDiagnostics = window.__CODEVERSE__;
       }
