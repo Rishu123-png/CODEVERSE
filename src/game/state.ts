@@ -8,7 +8,9 @@ import type {
   ResolvedQualityTier,
 } from '../graphics/graphicsSettings';
 import type { WeatherState } from './weatherSystem';
+import type { AcademySaveState } from './beginnerAcademy';
 import type { ActiveRaceState, ProtagonistId } from './leonidaEvents';
+import type { PoliceRadarBlip } from './life/policePursuit';
 
 export type NeonThemeId = 'cyan' | 'coral' | 'violet' | 'gold' | 'emerald';
 
@@ -85,6 +87,12 @@ export interface GameState {
   activeRace: ActiveRaceState | null;
   stuntsCompleted: number;
   racesWon: number;
+  policeBlips: PoliceRadarBlip[];
+  stamina: number;
+  academyOpen: boolean;
+  academy: AcademySaveState;
+  labsHacked: string[];
+  alarmActive: boolean;
 }
 
 export const INITIAL_GAME_STATE: GameState = {
@@ -150,6 +158,12 @@ export const INITIAL_GAME_STATE: GameState = {
   activeRace: null,
   stuntsCompleted: 0,
   racesWon: 0,
+  policeBlips: [],
+  stamina: 100,
+  academyOpen: false,
+  academy: { completedLessons: [], upgrades: [] },
+  labsHacked: [],
+  alarmActive: false,
 };
 
 /** Context prompt must not persist through driving merely because the seated player is near its car. */

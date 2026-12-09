@@ -12,6 +12,19 @@ import {
   qualitySetting,
   resolveQualityProfile,
 } from '../graphics/graphicsSettings';
+import {
+  computePolicePursuitInput,
+  createPoliceNavMemory,
+} from './life/policePursuit';
+import { ACADEMY_LESSONS, evaluateAcademySnippet } from './beginnerAcademy';
+import { CombatManager } from './combatSystem';
+import {
+  CODEVERSE_HQ_POS,
+  LAB_FACILITIES,
+  PLAZA_ACADEMY_PORTAL,
+  RADAR_JAMMERS,
+} from './labHeists';
+import { isBlocked } from './movement';
 import { WantedSystem } from './wantedSystem';
 import { WeatherSystem } from './weatherSystem';
 
@@ -159,5 +172,80 @@ describe('Leonida economy, races, stunts, protagonist swap & quality profiles', 
     expect(race.totalCheckpoints).toBeGreaterThan(1);
     const cp1 = manager.step(0.1, race.target, true, 18);
     expect(cp1.raceCheckpoint).toBe(1);
+  });
+
+  it('launches vehicles vertically on ramp airtime and settles cleanly back to ground', () => {
+    let c: CarState = {
+      x: 0,
+      z: 28,
+      yaw: Math.PI / 2,
+      speed: 22,
+      airY: 0,
+      airVelY: 8.5,
+    };
+    c = stepCar(c, { throttle: 1, steer: 0, brake: false }, 0.25);
+    expect(c.airY).toBeGreaterThan(1.0);
+    for (let i = 0; i < 20; i++) {
+      c = stepCar(c, { throttle: 1, steer: 0, brake: false }, 0.1);
+    }
+    expect(c.airY).toBe(0);
+    expect(c.airVelY).toBe(0);
+  });
+
+  it('routes pursuing police around blocks instead of aiming blindly through walls', () => {
+    const nav = createPoliceNavMemory();
+    const out = computePolicePursuitInput(
+      { x: 29, z: -36, yaw: 0, speed: 8 },
+      { x: 101, z: 28 },
+      0.1,
+      3,
+      nav,
+    );
+    expect(nav.route.length).toBeGreaterThan(1);
+    expect(out.throttle).toBeGreaterThan(0.4);
+  });
+
+  it('validates beginner academy lessons, melee combat, and clear lab coordinates', () => {
+    for (const lesson of ACADEMY_LESSONS) {
+      const res = evaluateAcademySnippet(lesson, lesson.starterCode);
+      expect(res.passed, lesson.id).toBe(true);
+    }
+
+    expect(isBlocked(CODEVERSE_HQ_POS.x, CODEVERSE_HQ_POS.z)).toBe(false);
+    expect(isBlocked(PLAZA_ACADEMY_PORTAL.x, PLAZA_ACADEMY_PORTAL.z)).toBe(
+      false,
+    );
+    for (const j of RADAR_JAMMERS) {
+      expect(isBlocked(j.x, j.z), j.id).toBe(false);
+    }
+    for (const lab of LAB_FACILITIES) {
+      expect(isBlocked(lab.terminalPos.x, lab.terminalPos.z), lab.id).toBe(
+        false,
+      );
+      for (const g of lab.guards) {
+        expect(isBlocked(g.x, g.z), g.id).toBe(false);
+      }
+    }
+
+    const combat = new CombatManager([
+      {
+        id: 'test-guard',
+        labId: 'lab-meridian',
+        role: 'lab-guard',
+        x: 60,
+        z: -48,
+        homeX: 60,
+        homeZ: -48,
+        hp: 60,
+        maxHp: 60,
+      },
+    ]);
+    const hit1 = combat.performStrike({ x: 59, z: -48 }, true);
+    expect(hit1?.hitGuard).not.toBeNull();
+    expect(hit1?.damage).toBe(46);
+    combat.attackCooldown = 0;
+    const hit2 = combat.performStrike({ x: 59, z: -48 }, false);
+    expect(hit2?.knockedOut).toBe(true);
+    expect(hit2?.cashDrop).toBe(75);
   });
 });

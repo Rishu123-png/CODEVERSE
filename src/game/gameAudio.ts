@@ -299,10 +299,71 @@ export function createGameAudio() {
   document.addEventListener('visibilitychange', visibility);
   const unsubMute = gameBridge.onMute(applyMute);
 
+  const sampleCache = new Map<string, AudioBuffer>();
+  const sampleLoading = new Set<string>();
+  const playSample = (url: string, volume: number, fallback: () => void) => {
+    if (!canPlay() || !context) return;
+    const cached = sampleCache.get(url);
+    if (cached && typeof context.createBufferSource === 'function') {
+      const src = context.createBufferSource();
+      const gain = context.createGain();
+      src.buffer = cached;
+      gain.gain.value = volume;
+      src.connect(gain);
+      gain.connect(context.destination);
+      src.start();
+      src.onended = () => {
+        src.disconnect();
+        gain.disconnect();
+      };
+      return;
+    }
+    fallback();
+    if (
+      !sampleLoading.has(url) &&
+      typeof fetch === 'function' &&
+      typeof context.decodeAudioData === 'function'
+    ) {
+      sampleLoading.add(url);
+      void fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((buf) => context!.decodeAudioData(buf))
+        .then((decoded) => {
+          if (!disposed) sampleCache.set(url, decoded);
+        })
+        .catch(() => {})
+        .finally(() => sampleLoading.delete(url));
+    }
+  };
+
   let driftCooldown = 0;
 
   return {
     step: () => tone(125, 0.035, 0.085),
+    punch: () =>
+      playSample('/assets/leonida/sfx/hit-heavy.mp3', 0.35, () =>
+        tone(145, 0.05, 0.11, 55, 'triangle'),
+      ),
+    kick: () =>
+      playSample('/assets/leonida/sfx/kick.mp3', 0.38, () =>
+        tone(110, 0.06, 0.14, 38, 'sawtooth'),
+      ),
+    criticalHit: () =>
+      playSample('/assets/leonida/sfx/critical-hit.mp3', 0.42, () =>
+        tone(220, 0.065, 0.18, 48, 'square'),
+      ),
+    hurt: () =>
+      playSample('/assets/leonida/sfx/hurt-male.mp3', 0.34, () =>
+        tone(190, 0.05, 0.16, 95, 'sawtooth'),
+      ),
+    door: () =>
+      playSample('/assets/leonida/sfx/door-open.mp3', 0.32, () =>
+        tone(260, 0.03, 0.12, 340, 'sine'),
+      ),
+    alarm: () => {
+      tone(780, 0.04, 0.14, 520, 'square', 0);
+      tone(780, 0.04, 0.14, 520, 'square', 0.22);
+    },
     terminalBeep: () => {
       tone(660, 0.03, 0.08, 880, 'sine', 0);
     },

@@ -1,7 +1,12 @@
 import { gameBridge } from './gameBridge';
 import type { CanopyVolume } from './cameraClearance';
-import { loadingStage } from '../graphics/loadingProgress';
-import { loadStreamedAsset } from './streamedAsset';
+import { loadLifeAssetPool } from './life/assetPool';
+import {
+  computePolicePursuitInput,
+  createPoliceNavMemory,
+  type PoliceNavMemory,
+  type PoliceRadarBlip,
+} from './life/policePursuit';
 import {
   residentState,
   residentIdentity,
@@ -77,103 +82,28 @@ export async function createCityLife(
   signal: AbortSignal,
   seatClaims = new SeatReservations(),
 ) {
-  const sources: AssetContainer[] = [];
+  let disposed = false;
+  let sources: AssetContainer[] = [];
   const releaseSources = () => sources.splice(0).forEach((a) => a.dispose());
   signal.addEventListener('abort', releaseSources, { once: true });
-  const load = async (url: string, _scene: B.Scene, _signal: AbortSignal) => {
-    const asset = await loadStreamedAsset(url, _scene, _signal);
-    sources.push(asset);
-    loadingStage('Resident and vehicle bundles', sources.length, 11);
-    return asset;
-  };
   try {
-    const carAsset = await load('/assets/city/concept-car.glb', scene, signal);
-    const suvAsset = await load('/assets/city/touring-suv.glb', scene, signal);
-    const hatchAsset = await load(
-      '/assets/city/metro-hatch.glb',
-      scene,
-      signal,
-    );
-    const pedestrianAsset = await load(
-      '/assets/city/pedestrian-adult-02.glb',
-      scene,
-      signal,
-    );
-    const adult04 = await load(
-      '/assets/city/pedestrian-adult-04.glb',
-      scene,
-      signal,
-    );
-    const adult08 = await load(
-      '/assets/city/pedestrian-adult-08.glb',
-      scene,
-      signal,
-    );
-    const jacketResident = await load(
-      '/assets/city/pedestrian-adult-07.glb',
-      scene,
-      signal,
-    );
-    const casualResident = await load(
-      '/assets/city/pedestrian-adult-01.glb',
-      scene,
-      signal,
-    );
-    const libraryResidents: AssetContainer[] = [];
-    const optionalResidentNames = new Map<AssetContainer, string>();
-    const unavailableOptionalResidents: string[] = [];
-    for (const name of [
-      'older-man-in-overcoat',
-      'grandmother-in-knitted-shawl',
-      'retired-gardener',
-    ]) {
-      try {
-        const asset = await load(
-          '/assets/library/' + name + '.glb',
-          scene,
-          signal,
-        );
-        const names = asset.skeletons[0]?.bones.map((b) => b.name) ?? [];
-        if (
-          asset.skeletons.length !== 1 ||
-          names.length !== 17 ||
-          !names.includes('Hand_R') ||
-          !['Idle', 'Walk', 'Run'].every((n) =>
-            asset.animationGroups.some((g) => g.name === n),
-          )
-        ) {
-          sources.splice(sources.indexOf(asset), 1);
-          asset.dispose();
-          throw Error('Incompatible optional rig: ' + name);
-        }
-        libraryResidents.push(asset);
-        optionalResidentNames.set(asset, name.replaceAll('-', ' '));
-      } catch (error) {
-        if (signal.aborted || scene.isDisposed) throw error;
-        unavailableOptionalResidents.push(name);
-        console.warn(
-          'Optional resident unavailable; using the existing compatible outfit pool',
-          name,
-          error,
-        );
-        loadingStage('Continuing with compatible resident outfits');
-      }
-    }
-
-    const residentAssets = [
-      pedestrianAsset,
-      adult04,
-      adult08,
-      jacketResident,
-      casualResident,
-      ...libraryResidents,
-    ];
-    // Preserve the existing neutral body tint, once on the source rather than
-    // mutating each actor's material after admission. Outfits are immutable below.
-    for (const source of [hero, ...residentAssets])
+    const pool = await loadLifeAssetPool(scene, signal, () => disposed);
+    sources = pool.sources;
+    const {
+      carAsset,
+      suvAsset,
+      hatchAsset,
+      residentAssets,
+      libraryResidents,
+      optionalResidentNames,
+      unavailableOptionalResidents,
+    } = pool;
+    const tuneSourceMaterials = (source: AssetContainer) => {
       for (const m of source.materials)
         if (m instanceof B.PBRMaterial && m.name.includes('body'))
           m.albedoColor = B.Color3.FromHexString('#ffffff');
+    };
+    for (const source of [hero, ...residentAssets]) tuneSourceMaterials(source);
     for (const m of [
       ...carAsset.materials,
       ...suvAsset.materials,
@@ -185,8 +115,6 @@ export async function createCityLife(
         m.useSpecularOverAlpha = true;
       }
     if (signal.aborted) {
-      carAsset.dispose();
-      pedestrianAsset.dispose();
       throw new DOMException('Cancelled', 'AbortError');
     }
     const scratchQuatA = new B.Quaternion();
@@ -294,6 +222,7 @@ export async function createCityLife(
       traffic: boolean;
       role: 'civilian' | 'police';
       ai: TrafficAgent;
+      policeNav: PoliceNavMemory;
       driver?: B.TransformNode;
       driverClips?: ReturnType<
         AssetContainer['instantiateModelsToScene']
@@ -511,6 +440,7 @@ export async function createCityLife(
         traffic,
         role: i === 5 || i === 23 ? 'police' : 'civilian',
         ai: { route: circuit, goal: target, waiting: null, blockedFor: 0 },
+        policeNav: createPoliceNavMemory(),
         driver,
         driverClips,
         lodTime: 0,
@@ -799,18 +729,25 @@ export async function createCityLife(
       clock = 0;
     function applyCar(car: (typeof cars)[number], dt = 0) {
       const spec = VEHICLE_SPECS[car.state.model ?? 'concept'].suspension,
-        target = groundHeight(car.state.z, car.state.x) + spec.rideHeight;
+        airY = car.state.airY ?? 0,
+        target =
+          groundHeight(car.state.z, car.state.x) + spec.rideHeight + airY;
       if (dt > 0.0001) {
-        dampSpring(
-          car.suspension,
-          target,
-          spec.frequency * Math.PI * 2 * spec.damping,
-          dt,
-        );
-        car.suspension.value = Math.max(
-          target - spec.travel,
-          Math.min(target + spec.travel, car.suspension.value),
-        );
+        if (airY > 0.05) {
+          car.suspension.value = target;
+          car.suspension.velocity = 0;
+        } else {
+          dampSpring(
+            car.suspension,
+            target,
+            spec.frequency * Math.PI * 2 * spec.damping,
+            dt,
+          );
+          car.suspension.value = Math.max(
+            target - spec.travel,
+            Math.min(target + spec.travel, car.suspension.value),
+          );
+        }
         const accel = Math.max(
           -14,
           Math.min(14, (car.state.speed - car.prevSpeed) / dt),
@@ -821,10 +758,11 @@ export async function createCityLife(
             Math.cos(car.state.yaw - car.prevYaw),
           ) / dt;
         const latG = Math.max(-12, Math.min(12, car.state.speed * yawRate));
-        const targetPitch = -accel * 0.0032;
+        const airPitch =
+          airY > 0.05 ? -(car.state.airVelY ?? 0) * 0.028 : -accel * 0.0032;
         const targetRoll = latG * 0.0045;
         const blend = 1 - Math.exp(-dt * 9);
-        car.chassisPitch += (targetPitch - car.chassisPitch) * blend;
+        car.chassisPitch += (airPitch - car.chassisPitch) * blend;
         car.chassisRoll += (targetRoll - car.chassisRoll) * blend;
       } else {
         car.suspension.value = target;
@@ -834,6 +772,8 @@ export async function createCityLife(
       car.root.position.set(car.state.x, car.suspension.value, car.state.z);
       car.root.rotation.set(car.chassisPitch, car.state.yaw, car.chassisRoll);
     }
+    // Begin streaming remaining outfit diversity in the background after initial city lock-in
+    pool.startDeferredLoads(() => {});
     cars.forEach((c) => applyCar(c));
     // Physical contact only. Forecast/yield belongs to AI, never the driver's
     // collision callback. The old 2.4m NPC / 3.8m car bubbles were invisible walls.
@@ -937,11 +877,13 @@ export async function createCityLife(
           }));
       },
       characterSource(key: 'hero' | 'adult01' | 'adult04' | 'adult07') {
+        const pick = (idx: number) =>
+          residentAssets[Math.min(idx, residentAssets.length - 1)] ?? hero;
         return {
           hero,
-          adult01: casualResident,
-          adult04,
-          adult07: jacketResident,
+          adult01: residentAssets[1] ?? residentAssets[0] ?? hero,
+          adult04: pick(2),
+          adult07: pick(4),
         }[key];
       },
       get clock() {
@@ -1005,6 +947,29 @@ export async function createCityLife(
         }
         return best;
       },
+      policeRadarBlips(p: Position2, radius = 190): PoliceRadarBlip[] {
+        const blips: PoliceRadarBlip[] = [];
+        for (const c of cars) {
+          if (c.role !== 'police' || !c.root.isEnabled()) continue;
+          const d = Math.hypot(c.state.x - p.x, c.state.z - p.z);
+          if (d <= radius) {
+            blips.push({
+              x: c.state.x,
+              z: c.state.z,
+              yaw: c.state.yaw,
+              pursuing: !c.state.wrecked,
+            });
+          }
+        }
+        return blips;
+      },
+      launchVehicle(velY: number) {
+        if (!driving) return;
+        const c = cars[occupiedCar];
+        if ((c.state.airY ?? 0) < 0.25) {
+          c.state.airVelY = Math.max(c.state.airVelY ?? 0, velY);
+        }
+      },
       get vehicleIntegrity() {
         return Math.round(cars[occupiedCar].integrity);
       },
@@ -1016,6 +981,7 @@ export async function createCityLife(
       },
       repairVehicle() {
         cars[occupiedCar].integrity = 100;
+        cars[occupiedCar].state.wrecked = false;
       },
       honkHorn(p: Position2) {
         for (const a of actors) {
@@ -1078,8 +1044,6 @@ export async function createCityLife(
       },
       exitUnavailable() {
         if (!driving) return undefined;
-        if (Math.abs(cars[occupiedCar].state.speed) > 0.6)
-          return 'Stop the vehicle to exit';
         return safeExit(cars[occupiedCar].state, (x, z) =>
           occupiedFoot(x, z, occupiedCar),
         )
@@ -1100,16 +1064,18 @@ export async function createCityLife(
         onHijack?: () => void,
       ) {
         if (driving) {
-          if (Math.abs(cars[occupiedCar].state.speed) > 0.6) return;
           const exit = safeExit(cars[occupiedCar].state, (x, z) =>
             occupiedFoot(x, z, occupiedCar),
           );
           if (!exit) return;
+          const bailSpeed = Math.abs(cars[occupiedCar].state.speed);
+          if (bailSpeed > 7)
+            impactSpeed = Math.max(impactSpeed, bailSpeed * 0.45);
           player.position.set(exit.x, groundHeight(exit.z, exit.x), exit.z);
           player.setEnabled(true);
           player.scaling.setAll(1);
           driving = false;
-          cars[occupiedCar].state.speed = 0;
+          cars[occupiedCar].state.speed *= bailSpeed > 3 ? 0.55 : 0;
         } else if (this.nearby(player.position)) {
           const target = this.availableVehicles(player.position).find(
             (c) =>
@@ -1124,6 +1090,21 @@ export async function createCityLife(
           if (hijacked.traffic) {
             hijacked.traffic = false;
             hijacked.driver?.setEnabled(false);
+            const fleePos = safeExit(hijacked.state, (x, z) =>
+              occupiedFoot(x, z, occupiedCar),
+            );
+            if (fleePos && actors.length < 38) {
+              spawnActor(
+                2000 + occupiedCar,
+                [fleePos, { x: fleePos.x + 12, z: fleePos.z + 12 }],
+                'commute',
+              );
+              const spawned = actors[actors.length - 1];
+              if (spawned) {
+                spawned.brain = 'evading';
+                spawned.walker.wait = 0;
+              }
+            }
             onHijack?.();
           }
           driving = true;
@@ -1288,13 +1269,16 @@ export async function createCityLife(
             (speed) => {
               impactSpeed = Math.max(impactSpeed, speed);
               if (speed > 4) {
-                cars[occupiedCar].integrity = Math.max(
-                  15,
-                  cars[occupiedCar].integrity - Math.min(28, speed * 1.35),
+                const nextHp = Math.max(
+                  0,
+                  cars[occupiedCar].integrity - Math.min(32, speed * 1.45),
                 );
+                cars[occupiedCar].integrity = nextHp;
+                if (nextHp <= 0) cars[occupiedCar].state.wrecked = true;
               }
             },
             roadGrip,
+            true,
           );
         }
         ownedCar.traffic =
@@ -1359,21 +1343,15 @@ export async function createCityLife(
             const h = Math.min(0.05, step - elapsed);
             let input: ReturnType<typeof trafficInput>;
             if (pursuing) {
-              const targetYaw = Math.atan2(
-                player.position.x - c.state.x,
-                player.position.z - c.state.z,
+              input = computePolicePursuitInput(
+                c.state,
+                player.position,
+                h,
+                wantedStars,
+                c.policeNav,
               );
-              const yawErr = Math.atan2(
-                Math.sin(targetYaw - c.state.yaw),
-                Math.cos(targetYaw - c.state.yaw),
-              );
-              const stopForTarget = distance < (wantedStars >= 3 ? 5.8 : 7.5);
-              input = {
-                throttle: stopForTarget ? 0 : wantedStars >= 3 ? 1 : 0.88,
-                steer: Math.max(-1, Math.min(1, -yawErr * 1.45)),
-                brake: stopForTarget && c.state.speed > 1.5,
-              };
             } else {
+              c.policeNav.route.length = 0;
               input = trafficInput(
                 c.state,
                 c.ai,
@@ -1390,6 +1368,7 @@ export async function createCityLife(
               (x, z, yaw) => occupied(x, z, i, yaw),
               undefined,
               roadGrip,
+              pursuing,
             );
             elapsed += h;
           }
@@ -2002,6 +1981,7 @@ export async function createCityLife(
         };
       },
       dispose() {
+        disposed = true;
         conversations.end();
         // Retire borrowers before the containers that own their shared materials.
         for (const a of actors) disposeActor(a);

@@ -1,3 +1,11 @@
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useMemo,
+} from 'react';
 import { useOverlayFocus } from './useOverlayFocus';
 import { CITY_ARRIVAL, driveInstruction } from '../game/driveObjective';
 import {
@@ -9,13 +17,10 @@ import { insideCity } from '../game/worldGeography';
 import { readCheckpoint } from '../game/explorationSave';
 import type { ResidentConversation } from '../game/residentMind';
 import type { LoadingProgress } from '../graphics/loadingProgress';
-import { CharacterHome } from './CharacterHome';
 import { characterCommand, hasSavedAppearance } from '../game/characterCatalog';
 import { MiniMap } from './MiniMap';
 import { cityRoute, roadAnchor } from '../game/navigation';
 import type { Position2 } from '../game/movement';
-import { CityMap } from './CityMap';
-import { TerminalModal } from './TerminalModal';
 import { ProgressionHud } from './ProgressionHud';
 import type { CodingChallenge } from '../game/codingChallenges';
 import type { ProgressionSnapshot } from '../game/progression';
@@ -24,20 +29,37 @@ import {
   type GameToast,
   type OpeningPhase,
 } from '../game/gameBridge';
-import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   GraphicsViewport,
   type GraphicsStatus,
 } from '../graphics/GraphicsViewport';
 import {
   INITIAL_GAME_STATE,
-  NEON_THEMES,
-  RADIO_STATIONS,
   canShowInteraction,
   type GameState,
 } from '../game/state';
-import { STREET_RACES } from '../game/leonidaEvents';
+import { AcademyModal } from './AcademyModal';
+import { TopStatusCluster, VehicleHud } from './ViceHudOverlays';
 import './viceHud.css';
+
+const CharacterHome = lazy(() =>
+  import('./CharacterHome').then((m) => ({ default: m.CharacterHome })),
+);
+const CityMap = lazy(() =>
+  import('./CityMap').then((m) => ({ default: m.CityMap })),
+);
+const TerminalModal = lazy(() =>
+  import('./TerminalModal').then((m) => ({ default: m.TerminalModal })),
+);
+const VicePhoneModal = lazy(() =>
+  import('./VicePhoneModal').then((m) => ({ default: m.VicePhoneModal })),
+);
+const ControlsModal = lazy(() =>
+  import('./ControlsModal').then((m) => ({ default: m.ControlsModal })),
+);
+const PauseModal = lazy(() =>
+  import('./PauseModal').then((m) => ({ default: m.PauseModal })),
+);
 export function App() {
   const [status, setStatus] = useState<GraphicsStatus>({ phase: 'loading' });
   const [destination, setDestination] = useState<Position2 | null>(null);
@@ -117,7 +139,11 @@ export function App() {
   });
   const [showFps, setShowFps] = useState(() => {
     try {
-      return localStorage.getItem('codeverse:show-fps') === '1';
+      if (new URLSearchParams(window.location.search).has('performance')) {
+        return true;
+      }
+      const saved = localStorage.getItem('codeverse:show-fps');
+      return saved === '1';
     } catch {
       return false;
     }
@@ -222,7 +248,9 @@ export function App() {
       if (k === 'escape' && !mapOpen && !helpOpen) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (phoneOpen) {
+        if (gameBridge.getState().academyOpen) {
+          gameBridge.sendCommand({ type: 'close-academy' });
+        } else if (phoneOpen) {
           setPhoneOpen(false);
         } else if (gameBridge.getState().interacting) {
           gameBridge.sendCommand({ type: 'dismiss' });
@@ -333,10 +361,6 @@ export function App() {
     [guidanceTarget, routeCellX, routeCellZ],
   );
   const activeAction = game.actions.find((a) => a.id === game.selectedAction);
-  const currentStation =
-    RADIO_STATIONS.find((s) => s.id === game.radioStation) ?? RADIO_STATIONS[0];
-  const currentNeon =
-    NEON_THEMES.find((t) => t.id === game.neonTheme) ?? NEON_THEMES[0];
   const startDrive = () => {
     setDestination(null);
     gameBridge.sendCommand({ type: 'objective-start' });
@@ -347,29 +371,34 @@ export function App() {
   return (
     <main className="application" data-phase={status.phase}>
       <GraphicsViewport key={sessionId} onStatus={setStatus} />
-      {homeOpen && status.phase === 'ready' && (
-        <CharacterHome firstVisit={!hasSavedAppearance()} onClose={closeHome} />
-      )}
-      {mapOpen && opening === 'playing' && (
-        <CityMap
-          x={game.x}
-          z={game.z}
-          heading={game.heading}
-          destination={destination}
-          route={route}
-          onDestination={chooseDestination}
-          onClose={closeMap}
-          onHome={openHome}
-          objective={game.objective}
-          onStartObjective={startDrive}
-          vehicle={game.availableVehicle}
-          onControls={() => {
-            setMapOpen(false);
-            setHelpOpen(true);
-          }}
-          completedChallenges={progression?.completedChallenges ?? []}
-        />
-      )}
+      <Suspense fallback={null}>
+        {homeOpen && status.phase === 'ready' && (
+          <CharacterHome
+            firstVisit={!hasSavedAppearance()}
+            onClose={closeHome}
+          />
+        )}
+        {mapOpen && opening === 'playing' && (
+          <CityMap
+            x={game.x}
+            z={game.z}
+            heading={game.heading}
+            destination={destination}
+            route={route}
+            onDestination={chooseDestination}
+            onClose={closeMap}
+            onHome={openHome}
+            objective={game.objective}
+            onStartObjective={startDrive}
+            vehicle={game.availableVehicle}
+            onControls={() => {
+              setMapOpen(false);
+              setHelpOpen(true);
+            }}
+            completedChallenges={progression?.completedChallenges ?? []}
+          />
+        )}
+      </Suspense>
       <header className="brandbar" hidden={opening !== 'playing' || homeOpen}>
         <div className="brand">
           <span className="brand-symbol" aria-hidden="true">
@@ -569,275 +598,101 @@ export function App() {
             aria-hidden="true"
           />
           {!mapOpen && !helpOpen && !game.paused && game.health > 0 && (
-            <aside
-              className="vice-status-cluster"
-              aria-label="Leonida world status"
-            >
-              <div className="vice-env-bar">
-                <span
-                  className="vice-cash-badge"
-                  title="Leonida Cash & Protagonist"
-                >
-                  ${game.cash} · {game.protagonistName}
-                </span>
-                <button
-                  type="button"
-                  className="vice-pill-btn"
-                  title="Advance time (+3h) [T]"
-                  onClick={() => gameBridge.sendCommand({ type: 'cycle-time' })}
-                >
-                  <span>{game.timeLabel}</span>
-                  <small>{game.dayPhase}</small>
-                </button>
-                <button
-                  type="button"
-                  className="vice-pill-btn"
-                  title="Cycle weather [J]"
-                  onClick={() =>
-                    gameBridge.sendCommand({ type: 'cycle-weather' })
-                  }
-                >
-                  <span>{game.weather.label}</span>
-                </button>
-                <button
-                  type="button"
-                  className="vice-pill-btn"
-                  title="Open Vice Phone [P]"
-                  onClick={() => setPhoneOpen((v) => !v)}
-                >
-                  <span>Phone [P]</span>
-                </button>
-                {showFps && (
-                  <span className="vice-fps-badge" aria-label="Frame rate">
-                    {game.fps} FPS · {game.qualityTier}
-                  </span>
-                )}
-              </div>
-              {game.activeRace && (
-                <div className="vice-race-card" role="status">
-                  <strong>{game.activeRace.title}</strong>
-                  <span>
-                    CP {game.activeRace.checkpointIndex + 1}/
-                    {game.activeRace.totalCheckpoints} ·{' '}
-                    {Math.ceil(game.activeRace.timeLeft)}s
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      gameBridge.sendCommand({ type: 'cancel-race' })
-                    }
-                  >
-                    Abort
-                  </button>
-                </div>
-              )}
-              {game.wanted.stars > 0 && (
-                <div
-                  className="vice-wanted-card"
-                  data-evading={game.wanted.evading}
-                  role="status"
-                  aria-label={`Wanted level ${game.wanted.stars} stars`}
-                >
-                  <div className="vice-stars">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <span
-                        key={n}
-                        className="vice-star"
-                        data-lit={n <= game.wanted.stars}
-                      >
-                        ★
-                      </span>
-                    ))}
-                  </div>
-                  <span className="vice-wanted-meta">
-                    {game.wanted.evading
-                      ? `Evading · ${game.wanted.cooldownSeconds}s`
-                      : (game.wanted.evidence[0] ?? 'Patrol Pursuit')}
-                  </span>
-                </div>
-              )}
-            </aside>
+            <TopStatusCluster
+              game={game}
+              showFps={showFps}
+              onTogglePhone={() => setPhoneOpen((v) => !v)}
+            />
           )}
           {!mapOpen &&
             !helpOpen &&
+            !phoneOpen &&
             !game.paused &&
             !game.interacting &&
+            !game.academyOpen &&
             game.health > 0 &&
-            game.driving && (
+            game.driving && <VehicleHud game={game} />}
+          {!mapOpen &&
+            !helpOpen &&
+            !phoneOpen &&
+            !game.paused &&
+            !game.interacting &&
+            !game.academyOpen &&
+            game.health > 0 &&
+            !game.driving && (
               <aside
-                className="vice-vehicle-hud"
-                aria-label="Vehicle telemetry"
+                className="vice-combat-hud"
+                aria-label="On-foot combat & stamina"
               >
-                <div className="vice-speed-row">
-                  <div>
-                    <span className="vice-speed-num">
-                      {Math.round(game.speed * 3.6)}
-                    </span>
-                    <span className="vice-speed-unit">KM/H</span>
-                  </div>
-                  <span className="vice-gear-badge">{game.gear}</span>
+                <div className="vice-nitro-label">
+                  <span>STAMINA</span>
+                  <span>{game.stamina}%</span>
                 </div>
-                <div className="vice-nitro-wrap">
-                  <div className="vice-nitro-label">
-                    <span>
-                      {game.boosting
-                        ? 'NITRO ACTIVE'
-                        : game.drifting
-                          ? 'DRIFT'
-                          : 'NITRO [SHIFT]'}
-                    </span>
-                    <span>{game.nitro}%</span>
-                  </div>
-                  <div className="vice-nitro-bar">
-                    <span style={{ width: `${game.nitro}%` }} />
-                  </div>
+                <div className="vice-nitro-bar">
+                  <span style={{ width: `${game.stamina}%` }} />
                 </div>
                 <div className="vice-car-controls">
                   <button
                     type="button"
-                    data-active={game.headlights}
                     onClick={() =>
-                      gameBridge.sendCommand({ type: 'toggle-headlights' })
+                      gameBridge.sendCommand({ type: 'combat-punch' })
                     }
                   >
-                    Lights [L]
+                    Punch [F]
                   </button>
                   <button
                     type="button"
-                    data-active={currentStation.id !== 'off'}
                     onClick={() =>
-                      gameBridge.sendCommand({ type: 'cycle-radio' })
+                      gameBridge.sendCommand({ type: 'combat-kick' })
                     }
                   >
-                    {currentStation.id === 'off'
-                      ? 'Radio [N]'
-                      : currentStation.freq}
+                    Kick [G]
                   </button>
                   <button
                     type="button"
-                    title="Cycle Underglow [K]"
                     onClick={() =>
-                      gameBridge.sendCommand({ type: 'cycle-neon' })
+                      gameBridge.sendCommand({ type: 'open-academy' })
                     }
                   >
-                    {currentNeon.label.split(' ')[1] ?? 'Neon'} [K]
+                    HQ School
                   </button>
-                </div>
-                <div className="vice-car-meta">
-                  <span>Hull {game.vehicleHealth}%</span>
-                  <span>Horn [F] · Repair [G]</span>
                 </div>
               </aside>
             )}
-          {phoneOpen && !mapOpen && !helpOpen && !game.paused && (
-            <aside className="vice-phone" aria-label="Vice Smartphone">
-              <header>
-                <div>
-                  <small>LEONIDA OS</small>
-                  <strong>
-                    {game.protagonistName} · ${game.cash}
-                  </strong>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPhoneOpen(false)}
-                  aria-label="Close phone"
-                >
-                  ×
-                </button>
-              </header>
-              <div className="vice-phone-grid">
-                <button
-                  type="button"
-                  onClick={() => {
-                    gameBridge.sendCommand({ type: 'swap-protagonist' });
-                    setPhoneOpen(false);
-                  }}
-                >
-                  Swap Duo [C]
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    gameBridge.sendCommand({ type: 'cycle-radio' })
-                  }
-                >
-                  {currentStation.id === 'off'
-                    ? 'Vice FM [N]'
-                    : currentStation.label}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => gameBridge.sendCommand({ type: 'cycle-time' })}
-                >
-                  Time: {game.timeLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    gameBridge.sendCommand({ type: 'cycle-weather' })
-                  }
-                >
-                  {game.weather.label}
-                </button>
-                {game.driving && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        gameBridge.sendCommand({ type: 'cycle-neon' })
-                      }
-                    >
-                      Neon: {currentNeon.label}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        gameBridge.sendCommand({ type: 'repair-vehicle' })
-                      }
-                    >
-                      Repair $50 [G]
-                    </button>
-                  </>
-                )}
-              </div>
-              <div className="vice-phone-section">
-                <small>STREET TIME TRIALS</small>
-                {STREET_RACES.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      gameBridge.sendCommand({
-                        type: 'start-race',
-                        raceId: r.id,
-                      });
-                      setPhoneOpen(false);
-                    }}
-                  >
-                    {r.title} · ${r.rewardCash}
-                  </button>
-                ))}
-              </div>
-              <div className="vice-phone-section">
-                <small>GRAPHICS ({quality.toUpperCase()})</small>
-                <div className="vice-phone-quality">
-                  {(['auto', 'performance', 'balanced', 'high'] as const).map(
-                    (q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        data-active={quality === q}
-                        onClick={() => setQuality(q)}
-                      >
-                        {q}
-                      </button>
-                    ),
-                  )}
-                </div>
-              </div>
-            </aside>
+          {game.academyOpen && (
+            <AcademyModal
+              cash={game.cash}
+              academyState={game.academy}
+              onCompleteLesson={(lessonId, reward) =>
+                gameBridge.sendCommand({
+                  type: 'academy-complete',
+                  lessonId,
+                  reward,
+                })
+              }
+              onBuyUpgrade={(upgradeId, cost) =>
+                gameBridge.sendCommand({
+                  type: 'buy-upgrade',
+                  upgradeId,
+                  cost,
+                })
+              }
+              onSelectPod={(index) =>
+                gameBridge.sendCommand({ type: 'focus-academy-pod', index })
+              }
+              onClose={() => gameBridge.sendCommand({ type: 'close-academy' })}
+            />
           )}
+          <Suspense fallback={null}>
+            {phoneOpen && !mapOpen && !helpOpen && !game.paused && (
+              <VicePhoneModal
+                game={game}
+                quality={quality}
+                onSetQuality={setQuality}
+                onClose={() => setPhoneOpen(false)}
+              />
+            )}
+          </Suspense>
           {!mapOpen && !helpOpen && (
             <MiniMap
               x={game.x}
@@ -846,6 +701,10 @@ export function App() {
               health={game.health}
               route={route}
               onOpen={openMap}
+              policeBlips={game.policeBlips}
+              wantedStars={game.wanted.stars}
+              wantedEvading={game.wanted.evading}
+              raceTarget={game.activeRace?.target ?? null}
             />
           )}
           {game.health <= 0 && (
@@ -1013,101 +872,16 @@ export function App() {
                 >
                   <span aria-hidden="true">?</span> Controls
                 </button>
-                {game.driving && (
-                  <output aria-label="Vehicle speed">
-                    {Math.round(game.speed * 3.6)}{' '}
-                    <small>km/h · {game.cameraView}</small>
-                  </output>
-                )}
               </nav>
             )}
-          {helpOpen && (
-            <div className="controls-shell">
-              <section
-                className="info-panel"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Controls and accessibility"
-              >
-                <button
-                  className="controls-close"
-                  autoFocus
-                  aria-label="Close controls"
-                  onClick={() => setHelpOpen(false)}
-                >
-                  Close ×
-                </button>
-                <span className="eyebrow">CODEVERSE</span>
-                <h2>Your controls.</h2>
-                <dl className="control-list">
-                  <dt>Walk / steer</dt>
-                  <dd>WASD or arrow keys</dd>
-                  <dt>Health</dt>
-                  <dd>
-                    Vehicle impacts cause injury. Rest safely to recover; R
-                    returns to the plaza.
-                  </dd>
-                  <dt>Jump / Run</dt>
-                  <dd>Space / Shift + move</dd>
-                  <dt>Swap Protagonist / Phone</dt>
-                  <dd>C / P (races, radio, garage, quality)</dd>
-                  <dt>Look / zoom</dt>
-                  <dd>Drag mouse / mouse wheel</dd>
-                  <dt>Interact / enter / exit</dt>
-                  <dd>
-                    E · Q cycles nearby targets; buttons select directly. Stop
-                    in a clear space to exit a vehicle.
-                  </dd>
-                  <dt>Accelerate / reverse / brake</dt>
-                  <dd>W / S / Space (Space + steer to drift)</dd>
-                  <dt>Nitro boost / Lights / Radio</dt>
-                  <dd>Shift / L / N while driving</dd>
-                  <dt>Time of day / Weather</dt>
-                  <dd>T / J</dd>
-                  <dt>Driving camera</dt>
-                  <dd>V · chase / close chase / cockpit</dd>
-                  <dt>City map / controls</dt>
-                  <dd>M / H</dd>
-                  <dt>Pause / close overlay</dt>
-                  <dd>Escape</dd>
-                </dl>
-                <p className="muted">
-                  Keyboard alternatives are supported for movement. System
-                  reduced-motion preferences are respected by the interface.
-                  Mouse orbit is drag-based; no pointer lock is required.
-                </p>
-                <details>
-                  <summary>Asset credits & graphics</summary>
-                  <p>
-                    Rocketbox characters © Microsoft, MIT. Original CodeVerse
-                    touring SUV and compact coachwork. Concept car © Eric
-                    Chadwick / Darmstadt Graphics Group, CC BY4.0. Selected
-                    buildings, street props and older residents © vinish.dev, CC
-                    BY4.0.{' '}
-                    <a
-                      href="/assets/city/ATTRIBUTION.md"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Full source and modification notices
-                    </a>
-                    .
-                  </p>
-                  <p>
-                    {status.diagnostics.backend === 'webgpu'
-                      ? 'WebGPU'
-                      : 'WebGL2'}
-                    {status.diagnostics.fallbackReason
-                      ? ` — ${status.diagnostics.fallbackReason}`
-                      : ''}
-                  </p>
-                </details>
-                <button onClick={() => setHelpOpen(false)}>
-                  Back to the city
-                </button>
-              </section>
-            </div>
-          )}
+          <Suspense fallback={null}>
+            {helpOpen && (
+              <ControlsModal
+                diagnostics={status.diagnostics}
+                onClose={() => setHelpOpen(false)}
+              />
+            )}
+          </Suspense>
           {game.interacting &&
             !conversation &&
             !terminal &&
@@ -1148,15 +922,20 @@ export function App() {
                 </section>
               </div>
             )}
-          {terminal && !mapOpen && !helpOpen && (
-            <TerminalModal
-              challenge={terminal}
-              solved={
-                progression?.completedChallenges.includes(terminal.id) ?? false
-              }
-              onClose={() => gameBridge.sendCommand({ type: 'terminal-close' })}
-            />
-          )}
+          <Suspense fallback={null}>
+            {terminal && !mapOpen && !helpOpen && (
+              <TerminalModal
+                challenge={terminal}
+                solved={
+                  progression?.completedChallenges.includes(terminal.id) ??
+                  false
+                }
+                onClose={() =>
+                  gameBridge.sendCommand({ type: 'terminal-close' })
+                }
+              />
+            )}
+          </Suspense>
           {conversation && !mapOpen && !helpOpen && (
             <div className="conversation-scrim">
               <section
@@ -1205,37 +984,9 @@ export function App() {
               </section>
             </div>
           )}
-          {game.paused && !mapOpen && !helpOpen && (
-            <div className="modal-scrim">
-              <section
-                className="info-panel"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Game paused"
-              >
-                <span className="eyebrow">TAKE A MOMENT</span>
-                <h2>
-                  Take a breather<span>.</span>
-                </h2>
-                <p>Movement is paused. Your position is preserved.</p>
-                <button
-                  autoFocus
-                  onClick={() => gameBridge.sendCommand({ type: 'resume' })}
-                >
-                  Continue exploring ↗
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    gameBridge.sendCommand({ type: 'reset' });
-                    gameBridge.sendCommand({ type: 'resume' });
-                  }}
-                >
-                  Return to the starting point
-                </button>
-              </section>
-            </div>
-          )}
+          <Suspense fallback={null}>
+            {game.paused && !mapOpen && !helpOpen && <PauseModal />}
+          </Suspense>
         </>
       )}
     </main>

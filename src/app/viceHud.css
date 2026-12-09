@@ -20,8 +20,9 @@
 
 .vice-status-cluster {
   position: absolute;
-  top: 24px;
-  right: 298px;
+  top: 184px;
+  right: 24px;
+  max-width: 260px;
   z-index: 8;
   display: flex;
   flex-direction: column;
@@ -31,18 +32,26 @@
 
 .vice-env-bar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 999px;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 12px;
   background: linear-gradient(
     120deg,
-    rgba(16, 26, 38, 0.88),
-    rgba(24, 18, 36, 0.82)
+    rgba(16, 26, 38, 0.9),
+    rgba(24, 18, 36, 0.86)
   );
   border: 1px solid rgba(255, 118, 198, 0.35);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(10px);
+}
+
+.state-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .vice-pill-btn {
@@ -354,11 +363,285 @@
   color: #8df5ff;
 }
 
-@media (max-width: 720px) {
+.minimap[data-wanted='true'] {
+  animation: viceRadarFlash 0.65s infinite alternate;
+}
+
+@keyframes viceRadarFlash {
+  from {
+    box-shadow:
+      0 0 0 2px rgba(255, 44, 80, 0.85),
+      0 8px 24px rgba(255, 44, 80, 0.4);
+  }
+  to {
+    box-shadow:
+      0 0 0 2px rgba(46, 144, 255, 0.85),
+      0 8px 24px rgba(46, 144, 255, 0.4);
+  }
+}
+
+.vice-combat-hud {
+  position: fixed;
+  right: 24px;
+  bottom: 74px;
+  z-index: 12;
+  width: 240px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(11, 18, 28, 0.84);
+  border: 1px solid rgba(255, 79, 154, 0.38);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.terminal-coach-bar {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  color: #d8f4ff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terminal-coach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.terminal-coach-chips button {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  background: rgba(12, 26, 38, 0.9);
+  color: #88f3ff;
+  font-family: monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.academy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.academy-panel {
+  pointer-events: auto;
+  width: min(500px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: rgba(10, 16, 26, 0.94);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  color: #eaf6ff;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.65);
+}
+
+.academy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.academy-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+
+.academy-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.academy-head-right button {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+
+.academy-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.academy-tabs button {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(114, 214, 255, 0.28);
+  background: rgba(18, 30, 44, 0.85);
+  color: #cbe7f5;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.academy-tabs button[data-active='true'] {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.16);
+  color: #fff;
+}
+
+.academy-pods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.academy-pods button {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 32, 48, 0.85);
+  color: #e6f3fc;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.academy-pods button[data-active='true'] {
+  border-color: #ff4fd8;
+  background: rgba(255, 79, 216, 0.15);
+}
+
+.academy-pods button[data-done='true'] span {
+  color: #5ce0a0;
+}
+
+.academy-coach {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  margin-bottom: 10px;
+}
+
+.academy-coach p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.academy-coach small {
+  color: #9ed7eb;
+}
+
+.academy-mode-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.academy-code-preview {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #08111b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #9bf3ff;
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.academy-chips > span {
+  display: block;
+  font-size: 11px;
+  color: #9ab9cb;
+  margin: 8px 0 6px;
+}
+
+.academy-chips > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.academy-chips button {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: rgba(16, 30, 44, 0.92);
+  color: #dff8ff;
+  cursor: pointer;
+}
+
+.academy-chips button[data-selected='true'] {
+  border-color: #ff4fd8;
+  background: rgba(255, 79, 216, 0.2);
+}
+
+.academy-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.academy-garage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.academy-upgrade-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: rgba(18, 30, 46, 0.85);
+  border: 1px solid rgba(114, 214, 255, 0.24);
+}
+
+.academy-upgrade-card p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #a9c4d6;
+}
+
+.academy-upgrade-card button {
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid #00e5ff;
+  background: rgba(0, 229, 255, 0.16);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.academy-upgrade-card button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
   .vice-status-cluster {
     display: none;
   }
-  .vice-vehicle-hud {
+  .vice-vehicle-hud,
+  .vice-combat-hud {
     width: 200px;
     bottom: 70px;
     right: 12px;

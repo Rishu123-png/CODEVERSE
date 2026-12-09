@@ -65,7 +65,7 @@ export class ShadowController {
       }
     }
 
-    const texel = 72 / 2048;
+    const texel = 72 / 1024;
     const alongRight =
       Math.round(B.Vector3.Dot(playerPos, this.shadowRight) / texel) * texel;
     const alongUp =

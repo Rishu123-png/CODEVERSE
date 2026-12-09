@@ -20,9 +20,20 @@ function TerminalEditor({
     readChallengeDraft(challenge.id, challenge.starterCode),
   );
   const [showHint, setShowHint] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(!solved);
   const [evaluation, setEvaluation] = useState<ChallengeEvaluation | null>(
     null,
   );
+
+  const insertSnippet = (snippet: string) => {
+    setCode((prev) => {
+      const idx = prev.lastIndexOf('return ');
+      if (idx > 0) {
+        return `${prev.slice(0, idx)}  ${snippet}\n  ${prev.slice(idx)}`;
+      }
+      return `${prev}\n${snippet}`;
+    });
+  };
 
   const runTests = () => {
     gameBridge.sendCommand({
@@ -109,6 +120,13 @@ function TerminalEditor({
             <button
               type="button"
               className="secondary"
+              onClick={() => setCoachOpen((v) => !v)}
+            >
+              {coachOpen ? 'Hide Coach' : 'Beginner Coach'}
+            </button>
+            <button
+              type="button"
+              className="secondary"
               onClick={() => setShowHint((v) => !v)}
             >
               {showHint ? 'Hide hint' : 'Hint'}
@@ -132,6 +150,38 @@ function TerminalEditor({
         </div>
 
         {showHint && <p className="terminal-hint">{challenge.hint}</p>}
+
+        {coachOpen && (
+          <div className="terminal-coach-bar">
+            <small>
+              <strong>Beginner Coach:</strong> {challenge.hint} Click a helper
+              building block to insert inside{' '}
+              <code>{challenge.functionName}</code>:
+            </small>
+            <div className="terminal-coach-chips">
+              {[
+                {
+                  label: 'loop list',
+                  snippet: 'for (const item of items) { }',
+                },
+                {
+                  label: 'if > 0',
+                  snippet: 'if (item > 0) { total += item; }',
+                },
+                { label: 'unique Set', snippet: 'const seen = new Set();' },
+                { label: 'return total', snippet: 'return total;' },
+              ].map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => insertSnippet(chip.snippet)}
+                >
+                  + {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <textarea
           className="terminal-editor"

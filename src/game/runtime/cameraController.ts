@@ -33,8 +33,17 @@ export class CameraController {
     private readonly crowns: CanopyVolume[],
   ) {}
 
-  private pickFilter = (m: AbstractMesh) =>
-    m.isPickable && m.isEnabled() && m.getTotalVertices() > 0;
+  private pickFilter = (m: AbstractMesh) => {
+    if (!m.isPickable || !m.isEnabled() || m.getTotalVertices() === 0) {
+      return false;
+    }
+    const sphere = m.getBoundingInfo().boundingSphere;
+    const maxReach = sphere.radiusWorld + 22;
+    return (
+      B.Vector3.DistanceSquared(sphere.centerWorld, this.targetPoint) <=
+      maxReach * maxReach
+    );
+  };
 
   update(params: {
     dt: number;
@@ -101,7 +110,10 @@ export class CameraController {
           this.ray.origin.copyFrom(this.rayOrigin);
           const pick = this.scene.pickWithRay(this.ray, this.pickFilter);
           if (pick?.hit) {
-            allowed = Math.min(allowed, Math.max(0.35, pick.distance - 0.28));
+            allowed = Math.min(
+              allowed,
+              Math.max(isDriving ? 0.35 : 1.05, pick.distance - 0.28),
+            );
           }
         }
       }

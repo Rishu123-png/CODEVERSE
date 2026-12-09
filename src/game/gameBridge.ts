@@ -41,7 +41,16 @@ export type BridgeCommand =
   | { type: 'swap-protagonist' }
   | { type: 'start-race'; raceId?: string }
   | { type: 'cancel-race' }
-  | { type: 'honk-horn' };
+  | { type: 'honk-horn' }
+  | { type: 'open-academy' }
+  | { type: 'close-academy' }
+  | { type: 'focus-academy-pod'; index: number }
+  | { type: 'academy-complete'; lessonId: string; reward: number }
+  | { type: 'buy-upgrade'; upgradeId: string; cost: number }
+  | { type: 'spawn-apc' }
+  | { type: 'combat-punch' }
+  | { type: 'combat-kick' }
+  | { type: 'combat-dodge' };
 
 type Listener<T> = (value: T) => void;
 

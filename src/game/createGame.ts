@@ -49,6 +49,16 @@ import {
   setupPostProcessing,
 } from './runtime/worldSetup';
 import { LeonidaWorldManager } from './leonidaEvents';
+import {
+  loadAcademyState,
+  saveAcademyState,
+  type AcademyLessonId,
+  type GarageUpgradeId,
+} from './beginnerAcademy';
+import { CombatManager } from './combatSystem';
+import { LAB_FACILITIES, RADAR_JAMMERS } from './labHeists';
+import { createAcademyInterior } from './runtime/academyInterior';
+import { createLeonidaLabsVisuals } from './runtime/leonidaLabsVisuals';
 import { clearWalkSegment } from './sidewalks';
 import {
   INITIAL_GAME_STATE,
@@ -180,6 +190,7 @@ export async function createGame(
     };
 
     const renovation = await load('city.glb');
+    scene.skipPointerMovePicking = true;
     const coastal = createCoastalLandscape(scene, shadow);
     listeners.push(() => coastal.dispose());
 
@@ -191,6 +202,8 @@ export async function createGame(
 
     for (const m of renovation.meshes) {
       m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+      m.cullingStrategy = B.Mesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
       m.receiveShadows = true;
       const landscape = m.name.includes('landscape context');
       m.isPickable =
@@ -213,6 +226,8 @@ export async function createGame(
       (container) => {
         for (const m of container.meshes) {
           m.freezeWorldMatrix();
+          m.doNotSyncBoundingInfo = true;
+          m.cullingStrategy = B.Mesh.CULLINGSTRATEGY_BOUNDINGSPHERE_ONLY;
           m.receiveShadows = true;
           m.isPickable = m.getTotalVertices() > 0;
           if (m.material instanceof B.PBRMaterial && m.material.alpha < 1) {
@@ -443,6 +458,26 @@ export async function createGame(
         }));
     });
 
+    interactions.register(() => {
+      if (life.driving || seating.active) return [];
+      return labsVisuals.interactions(
+        playerRoot.position,
+        () => {
+          academyOpen = true;
+          overlayOpen = true;
+          keys.clear();
+          academyInterior.open();
+          audio.door();
+          publish();
+        },
+        (challenge) => {
+          gameBridge.publishTerminal(challenge);
+          state.interacting = true;
+          publish();
+        },
+      );
+    });
+
     interactions.register(() =>
       [
         {
@@ -609,6 +644,25 @@ export async function createGame(
     const wanted = new WantedSystem();
     const weather = new WeatherSystem();
     const leonida = new LeonidaWorldManager();
+    const combat = new CombatManager(
+      LAB_FACILITIES.flatMap((lab) =>
+        lab.guards.map((g) => ({
+          ...g,
+          labId: lab.id,
+          homeX: g.x,
+          homeZ: g.z,
+          maxHp: g.hp,
+        })),
+      ),
+    );
+    const labsVisuals = createLeonidaLabsVisuals(scene, signal, combat.guards);
+    listeners.push(() => labsVisuals.dispose());
+    const academyInterior = createAcademyInterior(scene, canvas);
+    listeners.push(() => academyInterior.dispose());
+    let academyState = loadAcademyState();
+    let academyOpen = false;
+    const labsHacked: string[] = [];
+    let alarmTimer = 0;
     let timeOffsetHours = 0;
     let headlights = true;
     let radioIdx = 0;
@@ -704,6 +758,13 @@ export async function createGame(
         interactionLabel: action?.label ?? null,
         interactionDisabled: action?.disabled ?? null,
         actions,
+        wanted: wanted.snapshot(),
+        cash: leonida.cash,
+        stamina: Math.round(combat.stamina),
+        academyOpen,
+        academy: academyState,
+        labsHacked: [...labsHacked],
+        alarmActive: alarmTimer > 0,
       };
       lastPublishedActions = actions;
       lastPublishedSelected = selectedAction;
@@ -1006,9 +1067,12 @@ export async function createGame(
             publish();
             break;
           case 'terminal-complete': {
-            const challenge = CODING_CHALLENGES.find(
-              (c) => c.id === cmd.challengeId,
-            );
+            const challenge =
+              CODING_CHALLENGES.find((c) => c.id === cmd.challengeId) ??
+              LAB_FACILITIES.find((l) => l.challenge.id === cmd.challengeId)
+                ?.challenge ??
+              RADAR_JAMMERS.find((j) => j.challenge.id === cmd.challengeId)
+                ?.challenge;
             if (!challenge) break;
             const reward = progression.completeChallenge(
               challenge.id,
@@ -1016,6 +1080,55 @@ export async function createGame(
               cmd.code,
             );
             gameBridge.publishProgression(reward.snapshot);
+
+            const lab = LAB_FACILITIES.find(
+              (l) => l.challenge.id === cmd.challengeId,
+            );
+            const jammer = RADAR_JAMMERS.find(
+              (j) => j.challenge.id === cmd.challengeId,
+            );
+            if (lab) {
+              if (!labsHacked.includes(lab.id)) labsHacked.push(lab.id);
+              leonida.addCash(lab.rewardCash);
+              alarmTimer = 28;
+              audio.alarm();
+              wanted.reportOffense(
+                'Resisting Patrol',
+                lab.wantedStarsOnBreach * 24,
+                lab.wantedStarsOnBreach,
+              );
+              if (
+                lab.kind === 'army-lab' &&
+                !academyState.upgrades.includes('vice-apc-spawn')
+              ) {
+                academyState = {
+                  ...academyState,
+                  upgrades: [...academyState.upgrades, 'vice-apc-spawn'],
+                };
+                saveAcademyState(academyState);
+                labsVisuals.spawnApcOutsideHq();
+              }
+              gameBridge.publishToast(
+                `BREACH ALARM · +$${lab.rewardCash}`,
+                `${lab.name} hacked · ${lab.wantedStarsOnBreach}★ Pursuit!`,
+                reward.xpAwarded,
+              );
+              publish();
+              break;
+            }
+            if (jammer) {
+              wanted.heat = Math.max(0, wanted.heat - 55);
+              wanted.stars =
+                wanted.heat >= 15 ? Math.max(0, wanted.stars - 2) : 0;
+              audio.uiLevelUp();
+              gameBridge.publishToast(
+                'Police Radar Scrambled',
+                'Dispatch feed disrupted — Wanted Heat dropped!',
+                reward.xpAwarded,
+              );
+              publish();
+              break;
+            }
             if (reward.newlyCompleted) {
               leonida.addCash(200);
               if (reward.leveledUp) audio.uiLevelUp();
@@ -1032,6 +1145,111 @@ export async function createGame(
             }
             break;
           }
+          case 'open-academy':
+            if (opening === 'playing' && !life.driving) {
+              academyOpen = true;
+              overlayOpen = true;
+              keys.clear();
+              academyInterior.open();
+              audio.door();
+              publish();
+            }
+            break;
+          case 'close-academy':
+            if (academyOpen) {
+              academyOpen = false;
+              overlayOpen = false;
+              academyInterior.close();
+              audio.door();
+              canvas.focus();
+              publish();
+            }
+            break;
+          case 'focus-academy-pod':
+            academyInterior.focusPod(cmd.index);
+            break;
+          case 'academy-complete': {
+            const lessonId = cmd.lessonId as AcademyLessonId;
+            if (!academyState.completedLessons.includes(lessonId)) {
+              academyState = {
+                ...academyState,
+                completedLessons: [...academyState.completedLessons, lessonId],
+              };
+              saveAcademyState(academyState);
+              leonida.addCash(cmd.reward);
+              audio.uiLevelUp();
+              gameBridge.publishToast(
+                `Lesson Mastered · +$${cmd.reward}`,
+                'New coding skill unlocked!',
+              );
+              publish();
+            }
+            break;
+          }
+          case 'buy-upgrade': {
+            const upId = cmd.upgradeId as GarageUpgradeId;
+            if (
+              !academyState.upgrades.includes(upId) &&
+              leonida.spendCash(cmd.cost)
+            ) {
+              academyState = {
+                ...academyState,
+                upgrades: [...academyState.upgrades, upId],
+              };
+              saveAcademyState(academyState);
+              if (upId === 'vice-apc-spawn') labsVisuals.spawnApcOutsideHq();
+              audio.uiLevelUp();
+              gameBridge.publishToast(
+                'Garage Upgrade Installed',
+                `-$${cmd.cost} · ${upId}`,
+              );
+              publish();
+            }
+            break;
+          }
+          case 'spawn-apc':
+            labsVisuals.spawnApcOutsideHq();
+            gameBridge.publishToast(
+              'APC 8x8 Deployed',
+              'Parked outside CodeVerse HQ (Meridian Campus)',
+            );
+            break;
+          case 'combat-punch':
+          case 'combat-kick': {
+            if (
+              life.driving ||
+              seating.active ||
+              state.paused ||
+              state.interacting ||
+              academyOpen ||
+              state.health <= 0
+            )
+              break;
+            const heavy = cmd.type === 'combat-kick';
+            const hit = combat.performStrike(playerRoot.position, heavy);
+            if (!hit) break;
+            if (heavy) audio.kick();
+            else audio.punch();
+            if (hit.hitGuard) {
+              if (hit.critical) audio.criticalHit();
+              if (hit.knockedOut) {
+                leonida.addCash(hit.cashDrop);
+                vitals.health = Math.min(100, vitals.health + hit.healDrop);
+                gameBridge.publishToast(
+                  `Guard KO · +$${hit.cashDrop}`,
+                  `+${hit.healDrop} HP medkit collected`,
+                );
+              }
+            }
+            publish();
+            break;
+          }
+          case 'combat-dodge':
+            if (!life.driving && !state.paused && !state.interacting) {
+              combat.triggerDodge();
+              publish();
+            }
+            break;
         }
       }),
     );
@@ -1147,11 +1365,15 @@ export async function createGame(
         if (key === 'k' && life.driving && !state.paused) {
           gameBridge.sendCommand({ type: 'cycle-neon' });
         }
-        if (key === 'g' && life.driving && !state.paused) {
-          gameBridge.sendCommand({ type: 'repair-vehicle' });
+        if (key === 'g' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({
+            type: life.driving ? 'repair-vehicle' : 'combat-kick',
+          });
         }
-        if (key === 'f' && life.driving && !state.paused) {
-          gameBridge.sendCommand({ type: 'honk-horn' });
+        if (key === 'f' && !state.paused && !state.interacting) {
+          gameBridge.sendCommand({
+            type: life.driving ? 'honk-horn' : 'combat-punch',
+          });
         }
         if (key === 'c' && !state.paused && !state.interacting) {
           gameBridge.sendCommand({ type: 'swap-protagonist' });
@@ -1383,6 +1605,7 @@ export async function createGame(
           life.driving ? life.vehicle.speed : 0,
         );
         if (eventResult.stuntTriggered) {
+          life.launchVehicle(eventResult.stuntTriggered.launchVelY);
           audio.uiLevelUp();
           gameBridge.publishToast(
             `Stunt Bonus · +$${eventResult.stuntTriggered.reward}`,
@@ -1407,8 +1630,29 @@ export async function createGame(
           leonida.activeRace?.target ?? null,
           phase,
         );
+        alarmTimer = Math.max(0, alarmTimer - dt);
+        const dmgScale = academyState.upgrades.includes('armored-hull')
+          ? 0.65
+          : 1;
+        const combatRes = combat.step(
+          dt,
+          playerRoot.position,
+          life.driving,
+          wanted.stars,
+          dmgScale,
+        );
+        if (combatRes.playerDamage > 0) {
+          vitals.health = Math.max(0, vitals.health - combatRes.playerDamage);
+          impactFlash = Math.max(impactFlash, 0.72);
+          audio.hurt();
+        }
+        if (combatRes.spottedByGuard && wanted.stars === 0) {
+          wanted.reportOffense('Resisting Patrol', 16, 1);
+        }
+        labsVisuals.update(phase, alarmTimer > 0);
         audio.updateSiren(worldActive && wanted.stars > 0, policeDist, phase);
       } else {
+        labsVisuals.update(phase, alarmTimer > 0);
         audio.updateSiren(false, Infinity, phase);
       }
       impactFlash = Math.max(0, impactFlash - dt * 2.2);
@@ -1675,6 +1919,12 @@ export async function createGame(
         activeRace: leonida.activeRace ? { ...leonida.activeRace } : null,
         stuntsCompleted: leonida.stuntsCompleted,
         racesWon: leonida.racesWon,
+        policeBlips: life.policeRadarBlips(playerRoot.position),
+        stamina: Math.round(combat.stamina),
+        academyOpen,
+        academy: academyState,
+        labsHacked: [...labsHacked],
+        alarmActive: alarmTimer > 0,
       };
       markers.ring.scaling.setAll(1 + Math.sin(phase * 2) * 0.04);
 

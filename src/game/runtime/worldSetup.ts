@@ -67,7 +67,7 @@ export async function setupAtmosphere(
   sun.intensity = 1.65;
   sun.diffuse = new B.Color3(1, 0.94, 0.85);
 
-  const shadow = new B.ShadowGenerator(2048, sun);
+  const shadow = new B.ShadowGenerator(1024, sun);
   shadow.usePercentageCloserFiltering = true;
   shadow.filteringQuality = B.ShadowGenerator.QUALITY_MEDIUM;
   shadow.bias = 0.001;
@@ -605,6 +605,13 @@ export async function setupPlanting(
       if (m instanceof B.PBRMaterial) m.twoSidedLighting = true;
   }
 
+  await Promise.all([
+    load('canopy.glb'),
+    load('oak.glb'),
+    load('blossom.glb'),
+    load('underplanting.glb'),
+  ]);
+
   await planting('canopy.glb', [
     [-17.5, 0.55, 3, 1, 0.4],
     [17.5, 0.55, 3, 1.05, 2.4],
@@ -725,7 +732,7 @@ export function setupPostProcessing(
 
   const probe = new B.ReflectionProbe(
     'actual plaza facade reflection',
-    256,
+    128,
     scene,
     true,
     true,

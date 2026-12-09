@@ -14,6 +14,9 @@ export interface CarState extends Position2 {
   nitro?: number;
   boosting?: boolean;
   drifting?: boolean;
+  airY?: number;
+  airVelY?: number;
+  wrecked?: boolean;
   pace?: number;
   dwell?: number;
 }
@@ -40,8 +43,16 @@ export function stepCar(
   occupied: (x: number, z: number, yaw: number) => boolean = () => false,
   onImpact: (speed: number) => void = () => {},
   roadGrip = 1,
+  slideOnHit = false,
 ): CarState {
   const next = { ...car };
+  if (next.wrecked) {
+    next.speed = 0;
+    next.boosting = false;
+    next.drifting = false;
+    return next;
+  }
+
   let nitro = car.nitro ?? 100;
   const canBoost =
     !!input.boost && input.throttle > 0 && !input.brake && nitro > 2;
@@ -50,9 +61,28 @@ export function stepCar(
   next.nitro = nitro;
   next.boosting = canBoost;
 
+  const airborne = (next.airY ?? 0) > 0.08;
   const drifting =
-    input.brake && Math.abs(input.steer) > 0.25 && Math.abs(car.speed) > 6;
+    !airborne &&
+    input.brake &&
+    Math.abs(input.steer) > 0.25 &&
+    Math.abs(car.speed) > 6;
   next.drifting = drifting;
+
+  // Step vertical jump arc when launched off a ramp
+  let airY = next.airY ?? 0;
+  let airVelY = next.airVelY ?? 0;
+  if (airY > 0 || airVelY > 0) {
+    airY += airVelY * dt;
+    airVelY -= 18.5 * dt;
+    if (airY <= 0) {
+      if (airVelY < -4.5) onImpact(Math.abs(airVelY) * 0.7);
+      airY = 0;
+      airVelY = 0;
+    }
+  }
+  next.airY = airY;
+  next.airVelY = airVelY;
 
   const steps = Math.max(
     1,
@@ -62,14 +92,16 @@ export function stepCar(
     const h = dt / steps;
     const model = car.model ?? 'concept',
       spec = VEHICLE_SPECS[model];
-    next.speed = integratePowertrain(
-      next.speed,
-      input.throttle,
-      drifting ? false : input.brake,
-      h,
-      model,
-      canBoost,
-    );
+    next.speed = airborne
+      ? next.speed * Math.exp(-0.18 * h)
+      : integratePowertrain(
+          next.speed,
+          input.throttle,
+          drifting ? false : input.brake,
+          h,
+          model,
+          canBoost,
+        );
     if (drifting) {
       next.speed *= Math.exp(-0.9 * h);
     }
@@ -85,10 +117,34 @@ export function stepCar(
       (spec.grip * roadGrip * 9.81 * (drifting ? 1.15 : 1)) /
       Math.max(1, Math.abs(next.speed));
     const yaw =
-      next.yaw - Math.max(-gripRate, Math.min(gripRate, requested)) * h;
+      next.yaw -
+      (airborne
+        ? input.steer * 0.65
+        : Math.max(-gripRate, Math.min(gripRate, requested))) *
+        h;
     const x = next.x + Math.sin(yaw) * next.speed * h,
       z = next.z + Math.cos(yaw) * next.speed * h;
     if (vehicleBlocked(x, z, yaw, car.model) || occupied(x, z, yaw)) {
+      if (slideOnHit) {
+        const canSlideX =
+          !vehicleBlocked(x, next.z, yaw, car.model) &&
+          !occupied(x, next.z, yaw);
+        const canSlideZ =
+          !vehicleBlocked(next.x, z, yaw, car.model) &&
+          !occupied(next.x, z, yaw);
+        const glanceRatio = Math.max(
+          canSlideX ? Math.abs(Math.sin(yaw)) : 0,
+          canSlideZ ? Math.abs(Math.cos(yaw)) : 0,
+        );
+        if ((canSlideX || canSlideZ) && glanceRatio > 0.35) {
+          onImpact(Math.abs(next.speed) * (1 - glanceRatio) * 0.75);
+          if (canSlideX) next.x = x;
+          else next.z = z;
+          next.yaw = yaw;
+          next.speed *= 0.84;
+          continue;
+        }
+      }
       onImpact(Math.abs(next.speed));
       next.speed = 0;
       break;
